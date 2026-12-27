@@ -5,7 +5,7 @@
 </head><body><canvas id="c"></canvas>
 <script>
 "use strict";
-/* 《山海万灵》v0.3 (2026-12-27) 每卡专属插画 原创主题/数据/文案/美术, 只学100bcards机制结构
+/* 《山海万灵》v0.4 市场主题包+等级动态概率+宝箱+图鉴筛选收藏+存档码 (2026-12-27) 每卡专属插画 原创主题/数据/文案/美术, 只学100bcards机制结构
    精致卡面 + 跟手撕包 + 翻卡光效 + 合成音效 + 成就 + 每抽必记 + 保底透明
    全Canvas绘制, 安全区右18%底20%不放核心按钮, 单文件零外链 */
 const cv=document.getElementById('c');let ctx=cv.getContext('2d');
@@ -29,14 +29,28 @@ const RARITIES=[
 const RAR=Object.fromEntries(RARITIES.map(r=>[r.k,r]));
 /* ---------- 存档: 每抽必记 ---------- */
 const KEY="shanhai-wanling-v02";
-let save={draws:0,log:[],dex:{},counts:{N:0,R:0,SR:0,SSR:0,UR:0},sinceSSR:0,dust:0,ach:{},exp:0,muted:false,tenCount:0};
+let save={draws:0,log:[],dex:{},counts:{N:0,R:0,SR:0,SSR:0,UR:0},sinceSSR:0,dust:0,ach:{},exp:0,muted:false,tenCount:0,packs:10,chests:0,chestLv:1,starred:{},market:{},giftDay:'',giftCount:0};
 try{const s=JSON.parse(localStorage.getItem(KEY)||localStorage.getItem("shanhai-wanling-v01"));if(s&&typeof s==="object")save=Object.assign(save,s);}catch(e){}
 function persist(){try{localStorage.setItem(KEY,JSON.stringify(save));}catch(e){}}
 function level(){return 1+Math.floor(Math.sqrt(save.exp/60));}
 function rng(seed){let a=seed>>>0;return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
-function makeCard(seed,rarity){
+/* 市场主题包(原创): 定时免费刷新, 偏向物种/稀有度 */
+const PACKS=[
+ {id:"basic",name:"万灵基础包",desc:"全图鉴随机",cd:300,pool:null,boost:0},
+ {id:"water",name:"水族包",desc:"偏向水族灵兽",cd:900,pool:["应龙","鲲鹏","玄武","旋龟","精卫"],boost:0},
+ {id:"bird",name:"飞禽包",desc:"偏向飞禽灵兽",cd:900,pool:["凤凰","朱雀","毕方","重明鸟","蛊雕","精卫"],boost:0},
+ {id:"ancient",name:"远古包",desc:"偏向远古凶兽",cd:900,pool:["饕餮","穷奇","梼杌","混沌","烛龙"],boost:0.002},
+ {id:"lucky",name:"幸运包",desc:"SR以上概率提升",cd:1800,pool:null,boost:0.01},
+ {id:"giant",name:"巨兽包",desc:"偏向巨兽神兽",cd:1800,pool:["鲲鹏","麒麟","白泽","玄武","青龙"],boost:0.004}];
+const PACK=Object.fromEntries(PACKS.map(x=>[x.id,x]));
+/* 等级动态概率: 权重随等级指数插值(原创参数), 实时面板明示 */
+function liveOdds(){
+  const t=Math.min(1,(level()-1)/99),w0=[7930,1980,79,4,0.2],w1=[6200,3200,500,80,4];
+  const w=w0.map((a,i)=>Math.exp(Math.log(a)+(Math.log(w1[i])-Math.log(a))*t));
+  const sum=w.reduce((a,b)=>a+b,0);return w.map(x=>x/sum);}
+function makeCard(seed,rarity,pool){
   const r=rng(seed),pick=a=>a[Math.floor(r()*a.length)];
-  const sp=pick(SPECIES);
+  const _pn=pool&&pool.length?pick(pool):null;const sp=(_pn?SPECIES.find(x=>x[0]===_pn):pick(SPECIES))||SPECIES[0];
   const stats=Array.from({length:6},()=>Math.round(20+r()*75));
   if(rarity==="SR")for(let i=0;i<6;i++)stats[i]=Math.min(100,stats[i]+8);
   if(rarity==="SSR"||rarity==="UR")for(let i=0;i<6;i++)stats[i]=Math.min(100,stats[i]+18);
@@ -47,16 +61,18 @@ function makeCard(seed,rarity){
     nature:pick(NATURES),duty:pick(DUTIES),wish:pick(WISHES),stats,age,life,talents,
     hue:Math.floor(r()*360),horns:Math.floor(r()*3),wings:r()<0.45,tails:1+Math.floor(r()*4),
     pattern:Math.floor(r()*3),ears:Math.floor(r()*3),moonX:0.2+r()*0.6,peak:0.5+r()*0.5,
+    talentRoll:(()=>{const x=r();return x<0.01?'UR':x<0.05?'SSR':x<0.20?'SR':x<0.50?'R':'N';})(),
     rank:1+Math.floor(r()*90000),title:pick(["山间客","海上来客","夜行者","守梦人","逐光者","听潮人","云外仙","人间客"])};
 }
-function rollRarity(){
+function rollRarity(packId){
   if(save.sinceSSR>=89)return Math.random()<0.1?"UR":"SSR";
+  const o=liveOdds(),pb=(PACK[packId]||{}).boost||0;
   let boost=save.sinceSSR>=50?(save.sinceSSR-49)*0.01:0;
   const x=Math.random();
-  if(x<RARITIES[4].p+boost*0.05)return "UR";
-  if(x<RARITIES[4].p+RARITIES[3].p+boost)return "SSR";
-  if(x<0.00932)return "SR";
-  if(x<0.20732)return "R";
+  if(x<o[4]+boost*0.05+pb*0.02)return "UR";
+  if(x<o[4]+o[3]+boost+pb*0.2)return "SSR";
+  if(x<o[4]+o[3]+o[2]+pb)return "SR";
+  if(x<o[4]+o[3]+o[2]+o[1])return "R";
   return "N";
 }
 /* ---------- 成就 ---------- */
@@ -87,6 +103,9 @@ const ACH=[
  ["pity","保底守护者","吃满90抽保底",s=>s._pityHit===true,80],
  ["lv5","小有成就","达到Lv.5",s=>level()>=5,60],
  ["lv10","万灵之友","达到Lv.10",s=>level()>=10,150],
+ ["market1","逛市场","在市场领取1个主题包",s=>!!s._market,30],
+ ["star1","心头好","收藏标星1张卡",s=>Object.keys(s.starred||{}).length>=1,20],
+ ["chest1","开宝箱","开启1个升级宝箱",s=>!!s._chest,30],
 ];
 let toasts=[];
 function checkAch(card){
@@ -96,13 +115,14 @@ function checkAch(card){
       toasts.push({text:"🏆 成就达成："+name+"  +"+exp+"经验",until:performance.now()+2600+toasts.length*400});
       sfx.chime();}
   }
-  delete save._last;delete save._pityHit;persist();
+  delete save._last;delete save._pityHit;delete save._market;delete save._chest;persist();
 }
 function drawOne(pack){
   const pity=save.sinceSSR>=89;
-  const rarity=rollRarity();
+  let rarity=rollRarity(pack);
+  if(save.draws===0&&rarity==="N")rarity="R"; /* 首包保底R+ */
   const seed=(Math.random()*0xffffffff)>>>0;
-  const card=makeCard(seed,rarity);
+  const card=makeCard(seed,rarity,(PACK[pack]||{}).pool);
   const isNew=!save.dex[card.name+"|"+rarity];
   save.draws++;save.counts[rarity]++;
   save.sinceSSR=(rarity==="SSR"||rarity==="UR")?0:save.sinceSSR+1;
@@ -111,6 +131,8 @@ function drawOne(pack){
   save.log.unshift({t:Date.now(),pack,seed,rarity,name:card.name,isNew});
   if(save.log.length>300)save.log.length=300;
   if(pity&&(rarity==="SSR"||rarity==="UR"))save._pityHit=true;
+  const lv=level();if(lv>save.chestLv){save.chests+=lv-save.chestLv;save.chestLv=lv;
+    toasts.push({text:"🎁 升级宝箱 +"+(lv-(save.chestLv-(lv-save.chestLv)))+" 去市场开箱",until:performance.now()+3000});}
   persist();checkAch(card);
   return {...card,isNew};
 }
@@ -148,7 +170,7 @@ const sfx=(()=>{let ac=null,master=null;
     pop(){tone(520,0.1,"sine",0.2,0,900);}
   };})();
 /* ---------- 状态 ---------- */
-let view="home",current=null,tenResults=[],tenFlip=[],particles=[],flash=0,flashColor="#ffd76e";
+let view="home",dexFilter="全部",current=null,tenResults=[],tenFlip=[],particles=[],flash=0,flashColor="#ffd76e";
 let tearAnim=null; /* {card,ten,t0,progress,dragging} */
 const buttons=[];
 function rr(x,y,w,h,r){ctx.beginPath();ctx.roundRect(x,y,w,h,Math.min(r,w/2,h/2));}
@@ -750,16 +772,16 @@ function drawPack(now,tearP){
   ctx.restore();
 }
 /* ---------- 撕包流程 ---------- */
-function startTear(ten){
-  tearAnim={ten:!!ten,progress:0,phase:"tear",t0:performance.now(),card:null,cards:null,flipT:0};
+function startTear(ten,packId){
+  tearAnim={ten:!!ten,packId:packId||"basic",progress:0,phase:"tear",t0:performance.now(),card:null,cards:null,flipT:0};
   view="tear";sfx.click();
 }
 function finishTear(now){
   const a=tearAnim;if(!a||a.phase!=="tear")return;
   a.phase="reveal";a.flipT=now;sfx.tear();
-  if(a.ten){save.tenCount++;persist();a.cards=Array.from({length:10},()=>drawOne("ten"));
+  if(a.ten){save.tenCount++;persist();a.cards=Array.from({length:10},()=>drawOne(a.packId));
     tenResults=a.cards;tenFlip=a.cards.map(()=>0);}
-  else{a.card=drawOne("single");current=a.card;}
+  else{a.card=drawOne(a.packId);current=a.card;}
   const best=a.ten?a.cards.reduce((m,c)=>RARITIES.findIndex(r=>r.k===c.rarity)>RARITIES.findIndex(r=>r.k===m.rarity)?c:m,a.cards[0]):a.card;
   flashColor=RAR[best.rarity].color;
   flash=(best.rarity==="SSR"||best.rarity==="UR")?1:best.rarity==="SR"?0.55:0.25;
@@ -787,21 +809,22 @@ function draw(now){
     text("山 海 万 灵",cx,H*0.085,42,"#ffd76e","center",true);
     text("一卡一典故 · 读懂中华山海万灵",cx,H*0.132,17,"#e8e2d0");
     text("已抽 "+save.draws+" 次 · 图鉴 "+Object.keys(save.dex).length+" 种 · 灵尘 "+save.dust+" · 成就 "+Object.keys(save.ach).length+"/"+ACH.length,cx,H*0.168,13.5,"#9fb0c3");
-    text("SSR保底 "+save.sinceSSR+"/90（50抽起递增，90必出）",cx,H*0.198,12.5,"#7d8aa0");
+    {const o=liveOdds();text("Lv."+level()+"实时概率 R+ "+((1-o[0])*100).toFixed(1)+"% · SR "+(o[2]*100).toFixed(2)+"% · SSR保底 "+save.sinceSSR+"/90",cx,H*0.198,12.5,"#7d8aa0");}
     drawPack(now,0);
-    const{pw,ph,py}=packGeom(),bw=Math.min(W*0.34,150),bh=52;
+    const{pw,ph,py}=packGeom(),bw=Math.min(W*0.34,150),bh=46;
     const by=Math.min(py+ph+22,safeB-bh-58);
     btn(cx-bw-8,by,bw,bh,"撕一包",()=>startTear(false),"#b7791f");
     btn(cx+8,by,bw,bh,"十连抽",()=>startTear(true),"#1f6f4a");
     const bw3=Math.min(W*0.215,96);
-    btn(cx-bw3*1.5-8,by+bh+10,bw3,42,"图鉴",()=>{view="dex";sfx.click();},"#33415c");
-    btn(cx-bw3/2,by+bh+10,bw3,42,"成就",()=>{view="ach";sfx.click();},"#33415c");
-    btn(cx+bw3/2+8,by+bh+10,bw3,42,"记录",()=>{view="log";sfx.click();},"#33415c");
-    btn(cx-bw3/2,by+bh+58,bw3,36,"概率",()=>{view="odds";sfx.click();},"#26334d");
+    btn(cx-bw3*1.5-8,by+bh+8,bw3,38,"图鉴",()=>{view="dex";sfx.click();},"#33415c");
+    btn(cx-bw3/2,by+bh+8,bw3,38,"成就",()=>{view="ach";sfx.click();},"#33415c");
+    btn(cx+bw3/2+8,by+bh+8,bw3,38,"记录",()=>{view="log";sfx.click();},"#33415c");
+    btn(cx-bw3-8,by+bh+52,bw3,34,"市场"+(save.chests?" 🎁"+save.chests:""),()=>{view="market";sfx.click();},"#7b3fd4");
+    btn(cx+8,by+bh+52,bw3,34,"概率",()=>{view="odds";sfx.click();},"#26334d");
   }else if(view==="tear"&&tearAnim){
     const a=tearAnim;
     if(a.phase==="tear"){
-      text(a.ten?"十连万灵包":"万灵包",cx,H*0.10,30,"#ffd76e","center",true);
+      text(a.ten?"十连万灵包":(PACK[a.packId]||PACK.basic).name,cx,H*0.10,30,"#ffd76e","center",true);
       text("按住卡包，横划撕开封口",cx,H*0.15,16,"#e8e2d0");
       drawPack(now,a.progress);
       const{pw,ph,py}=packGeom();
@@ -850,14 +873,23 @@ function draw(now){
       }
     }
   }else if(view==="dex"){
-    const keys=Object.keys(save.dex);
-    text("万灵图鉴 "+keys.length+" 种",cx,H*0.07,26,"#ffd76e","center",true);
-    if(!keys.length)text("还没有收集，去撕一包吧",cx,H*0.3,15,"#b9c2d0");
+    let keys=Object.keys(save.dex);
+    text("万灵图鉴 "+keys.length+" 种",cx,H*0.055,24,"#ffd76e","center",true);
+    const filters=["全部","N","R","SR","SSR","UR","★收藏"];
+    filters.forEach((f,i)=>{const fw=W*0.105;
+      btn(W*0.045+i*(fw+5),H*0.085,fw,30,f,()=>{dexFilter=f;sfx.click();},dexFilter===f?"#b7791f":"#33415c");});
+    if(dexFilter==="★收藏")keys=keys.filter(k=>save.starred[k]);
+    else if(dexFilter!=="全部")keys=keys.filter(k=>k.split("|")[1]===dexFilter);
+    if(!keys.length)text("这一类还没有，去撕一包吧",cx,H*0.3,15,"#b9c2d0");
     keys.slice(-24).forEach((k,i)=>{const[name,rarity]=k.split("|");
       const card=makeCard(save.dex[k],rarity);
-      const col=i%4,row=(i/4)|0;
-      drawCard(card,W*0.115+col*W*0.195,H*0.205+row*H*0.155,W*0.175,now,true);});
-    if(keys.length>24)text("仅显示最近24种，共"+keys.length+"种",cx,H*0.735,12.5,"#7d8aa0");
+      const col=i%4,row=(i/4)|0,ccx=W*0.115+col*W*0.195,ccy=H*0.225+row*H*0.135;
+      drawCard(card,ccx,ccy,W*0.165,now,true);
+      text(save.starred[k]?"★":"☆",ccx+W*0.065,ccy-H*0.055,17,save.starred[k]?"#ffd76e":"#8b97a9","center",true);
+      buttons.push({x:ccx-W*0.085,y:ccy-H*0.065,w:W*0.17,h:H*0.13,fn:()=>{
+        if(save.starred[k])delete save.starred[k];else save.starred[k]=1;
+        persist();checkAch(null);sfx.pop();}});});
+    text("点卡标星收藏 · 显示"+Math.min(24,keys.length)+"/"+keys.length+"种",cx,H*0.735,12.5,"#7d8aa0");
     btn(cx-75,safeB-54,150,50,"回主页",()=>{view="home";sfx.click();},"#33415c");
   }else if(view==="ach"){
     text("成就奖杯 "+Object.keys(save.ach).length+"/"+ACH.length,cx,H*0.065,26,"#ffd76e","center",true);
@@ -879,11 +911,40 @@ function draw(now){
         (d.getMonth()+1)+"/"+d.getDate()+" "+String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0"),
         W*0.08,H*0.16+i*H*0.038,14,RAR[e.rarity].color,"left");});
     if(!save.log.length)text("还没有抽卡记录，去撕一包吧",cx,H*0.3,15,"#b9c2d0");
+    {const bw=Math.min(W*0.34,150);
+    btn(cx-bw-8,safeB-108,bw,42,"导出存档码",()=>{
+      const code="SW1."+btoa(unescape(encodeURIComponent(JSON.stringify(save))));
+      if(navigator.clipboard)navigator.clipboard.writeText(code).catch(()=>{});
+      prompt("存档码已尝试复制，保存好可换机导入：",code);},"#33415c");
+    btn(cx+8,safeB-108,bw,42,"导入存档码",()=>{
+      const code=prompt("粘贴存档码 SW1.…");if(!code)return;
+      try{const obj=JSON.parse(decodeURIComponent(escape(atob(code.trim().replace(/^SW1\./,"")))));
+        if(obj&&typeof obj.draws==="number"){save=Object.assign(save,obj);persist();alert("导入成功");}}
+      catch(e){alert("存档码无效");}},"#33415c");}
+    btn(cx-75,safeB-54,150,50,"回主页",()=>{view="home";sfx.click();},"#33415c");
+  }else if(view==="market"){
+    text("万灵市场 · 全免费",cx,H*0.06,26,"#ffd76e","center",true);
+    text("主题包定时刷新领取 · 升级宝箱 "+save.chests+" 个",cx,H*0.10,13.5,"#9fb0c3");
+    PACKS.forEach((pk,i)=>{const col=i%2,row=(i/2)|0;
+      const mx=W*0.05+col*W*0.40,my=H*0.135+row*H*0.155,mw=W*0.38,mh=H*0.14;
+      ctx.fillStyle="rgba(42,50,66,.65)";rr(mx,my,mw,mh,14);ctx.fill();
+      ctx.strokeStyle="rgba(255,215,110,.45)";rr(mx,my,mw,mh,14);ctx.stroke();
+      text(pk.name,mx+mw/2,my+mh*0.24,16,"#ffd76e","center",true);
+      text(pk.desc,mx+mw/2,my+mh*0.48,12,"#b9c2d0");
+      const readyAt=save.market[pk.id]||0,left=Math.max(0,readyAt-Date.now());
+      if(left<=0)btn(mx+mw*0.18,my+mh*0.62,mw*0.64,34,"免费领取撕开",()=>{
+        save.market[pk.id]=Date.now()+pk.cd*1000;save._market=true;persist();checkAch(null);
+        startTear(false,pk.id);},"#1f6f4a");
+      else text(Math.ceil(left/60000)+" 分钟后刷新",mx+mw/2,my+mh*0.78,13,"#7d8aa0");});
+    if(save.chests>0)btn(cx-110,H*0.615,220,46,"🎁 开宝箱得幸运包 ×"+save.chests,()=>{
+      save.chests--;save._chest=true;persist();checkAch(null);startTear(false,"lucky");},"#b7791f");
     btn(cx-75,safeB-54,150,50,"回主页",()=>{view="home";sfx.click();},"#33415c");
   }else if(view==="odds"){
     text("概率说明",cx,H*0.09,26,"#ffd76e","center",true);
-    RARITIES.slice().reverse().forEach((r,i)=>{
-      text(r.k+" "+r.label+"　"+(r.p*100).toFixed(r.p<0.001?3:2)+"%",cx,H*0.20+i*H*0.06,17,r.color,"center",true);});
+    {const o=liveOdds();
+    RARITIES.slice().reverse().forEach((r,i)=>{const p=o[RARITIES.indexOf(r)];
+      text(r.k+" "+r.label+"　"+(p*100).toFixed(p<0.001?3:2)+"%",cx,H*0.20+i*H*0.06,17,r.color,"center",true);});
+    text("概率随等级提升实时增长（当前 Lv."+level()+"）",cx,H*0.505,13.5,"#ffd76e");}
     text("50抽未出SSR起概率递增，90抽必出SSR或UR",cx,H*0.55,14,"#e8e2d0");
     text("重复卡自动转灵尘 · 全免费无付费",cx,H*0.60,14,"#b9c2d0");
     btn(cx-75,safeB-54,150,50,"回主页",()=>{view="home";sfx.click();},"#33415c");
