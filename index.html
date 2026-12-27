@@ -5,7 +5,7 @@
 </head><body><canvas id="c"></canvas>
 <script>
 "use strict";
-/* 《山海万灵》v0.5 Holo闪卡层+真像素量化Bayer抖动+分享图导出 (2026-12-27) 保留市场/保底/图鉴/一卡一典故 每卡专属插画 原创主题/数据/文案/美术, 只学100bcards机制结构
+/* 《山海万灵》v0.6 精致排版+典故缩略展开 Holo闪卡层+真像素量化Bayer抖动+分享图导出 (2026-12-27) 保留市场/保底/图鉴/一卡一典故 每卡专属插画 原创主题/数据/文案/美术, 只学100bcards机制结构
    Holo只闪画框随指针/触摸+径向glare稀有度分档(自写Canvas,学原理不抄代码) + median-cut palette量化+Bayer4x4抖动稀有度分色数 + 分享PNG导出
    全Canvas绘制, 安全区右18%底20%不放核心按钮, 单文件零外链 */
 const cv=document.getElementById('c');let ctx=cv.getContext('2d');
@@ -170,7 +170,7 @@ const sfx=(()=>{let ac=null,master=null;
     pop(){tone(520,0.1,"sine",0.2,0,900);}
   };})();
 /* ---------- 状态 ---------- */
-let view="home",dexFilter="全部",current=null,tenResults=[],tenFlip=[],particles=[],flash=0,flashColor="#ffd76e";
+let view="home",dexFilter="全部",current=null,storyCard=null,storyReturn="home",storyRect=null,tenResults=[],tenFlip=[],particles=[],flash=0,flashColor="#ffd76e";
 let tearAnim=null; /* {card,ten,t0,progress,dragging} */
 const buttons=[];
 function rr(x,y,w,h,r){ctx.beginPath();ctx.roundRect(x,y,w,h,Math.min(r,w/2,h/2));}
@@ -214,6 +214,34 @@ const CULTURE={
 "旋龟":["《山海经·南山经》","疗愈","鸟首蛇尾之龟，佩之不聋，可为底"],
 "鹿蜀":["《山海经·南山经》","宜子孙","马身虎纹赤尾，佩其皮毛宜子孙"],
 "狌狌":["《山海经·南山经》","通晓人事","状如猿白耳，能知往事，食之善走"]};
+
+/* 完整典故: 原创通俗演绎, 卡面只露缩略, 点开看全文 */
+const STORY={
+"九尾狐":"青丘之山有兽焉，其状如狐而九尾，音如婴儿，能食人；食者不蛊。传说大禹治水路过涂山，见九尾白狐，遂娶涂山氏女。后世把九尾狐看作祥瑞，九尾齐现，天下安宁、子孙繁盛。",
+"应龙":"应龙有翼，是龙族中能飞天入水的长者。它曾助黄帝战蚩尤，又为大禹治水时以尾画地、疏导江河。人们敬它为司雨之神：云从龙，雨随应龙而至，旱年望云，便是望它。",
+"鲲鹏":"北冥有鱼，其名为鲲，鲲之大不知其几千里；化而为鸟，其名为鹏，怒而飞，翼若垂天之云。庄子借鲲鹏说志向：小鸟笑它飞九万里，它却乘六月息南徙天池。心有大志者，不与燕雀争枝头。",
+"麒麟":"麒麟仁兽也，麋身牛尾一角，含仁怀义，音中律吕。行走时不践生草、不伤昆虫。古人说圣王出、太平至，麒麟才现身；孔子见获麟而绝笔《春秋》，叹世道将衰。它是仁德与太平的化身。",
+"凤凰":"丹穴之山有鸟焉，五采而文，名曰凤凰。首文曰德，翼文曰义，背文曰礼，膺文曰仁，腹文曰信。它饮食自然，自歌自舞，见则天下安宁。百鸟朝凤，凤凰是和美与祥瑞的至高象征。",
+"白泽":"黄帝巡游东海，遇神兽白泽，能言语，达万物之情。黄帝问以天下鬼神之事，白泽一一道来，帝命人图写成《白泽图》，后世贴于门上辟邪。它通晓万物，是智慧与明辨的象征。",
+"饕餮":"钩吾之山有兽，羊身人面，目在腋下，虎齿人爪，名曰饕餮。它贪食无厌，连自己的身体都吃掉，只剩一张大嘴。古人铸它于鼎器之上，时时警戒：贪欲无底，终将自噬。",
+"毕方":"章莪之山有鸟，一足，赤文青质而白喙，名曰毕方，鸣声如唤自己的名字。它衔火而行，所到之处多有火灾。黄帝曾以它驾车。毕方是火兆，提醒人敬畏火、防患未然。",
+"烛龙":"钟山之神，名曰烛阴，人面蛇身，赤色，身长千里。睁眼为昼，闭眼为夜，吹气为冬，呼气为夏，不食不寝不息。它口衔烛火照亮幽冥，是昼夜与四季更替的化身。",
+"精卫":"炎帝之女女娃游于东海，溺而不返，化为精卫鸟，常衔西山之木石，以堙于东海。海无边，石有尽，它却日日衔石不止。精卫填海，是明知不可为而为之的坚韧。",
+"玄武":"四象镇守四方，北方玄武，龟蛇相盘。龟主长寿稳重，蛇主灵动变化，二者相缠，生生不息。玄武主水、主冬，镇守北方，是守护与长寿的象征，道教尊为真武大帝。",
+"朱雀":"四象之南方朱雀，赤色神鸟，形似凤凰而非凤凰。它主火、主夏，镇守南方，羽毛如火焰般绚烂。朱雀临门，光明与生机随之而至，是南方七宿的化身。",
+"青龙":"四象之东方青龙，苍龙蜿蜒于云海，主木、主春。春雷一响，青龙抬头，万物复苏。它镇守东方，是生机与希望的象征，古人以龙舟竞渡迎它赐福。",
+"白虎":"四象之西方白虎，白色猛虎，主金、主秋。秋风肃杀，白虎威震百兽，镇守西方。它不轻易现身，现身则预示王者有德、天下太平。白虎是威严与正义的化身。",
+"穷奇":"邽山有兽，状如牛，猬毛，音如獆狗，名曰穷奇。后世传说它有翼如虎，专抑善扬恶：见人争斗，便吃掉有理的一方。古人记它，是警戒是非颠倒、以恶为荣。",
+"梼杌":"梼杌人面虎足，猪口牙，尾长丈八尺，性顽劣难驯。传说它是远古帝王不才之子的化身，教而不化、傲狠无理。列为四凶之一，是警戒顽劣不改者终被流放。",
+"混沌":"天山有神鸟，状如黄囊，赤如丹火，六足四翼，浑敦无面目，是识歌舞，名曰混沌。它没有七窍，却自得其乐。庄子说凿开七窍混沌便死——浑然天成，有时胜过刻意雕琢。",
+"重明鸟":"重明鸟形似鸡，鸣声如凤，一目双瞳。它能搏逐猛兽恶物，驱除妖邪。古人刻其形于门窗，或悬于堂中，以避魑魅。双瞳明察秋毫，是驱邪与明辨的守护者。",
+"当康":"钦山有兽，状如豚而有牙，名曰当康，鸣声自叫其名。它一出现，便预示天下大穰、五谷丰登。农人听见当康叫，便知今年是个丰年。它是丰收的报喜鸟兽。",
+"狰":"章莪之山有兽，状如赤豹，五尾一角，音如击石，名曰狰。它勇猛迅捷，吼声如金石相击。狰的勇，不在蛮力，而在敢于当先——五尾摇动，山林为之肃然。",
+"蛊雕":"鹿吴之山有兽，状如雕而有角，音如婴儿，名曰蛊雕，出没于水泽，食人。它的叫声像婴儿啼哭，引人靠近。古人记它，是警戒水患与伪装的危险：听声莫近水。",
+"旋龟":"怪水多旋龟，鸟首虺尾，声如破木。佩带它不聋，还可以做底药治耳疾。它背负龟甲的稳重，又有鸟首的机敏。旋龟是疗愈的象征：慢下来，伤自会好。",
+"鹿蜀":"杻阳之山有兽，状如马而白首，其文如虎而赤尾，名曰鹿蜀，佩之宜子孙。它的纹样如虎，性情却温顺。古人佩其皮毛祈求子孙繁盛，它是家族绵延的祝福。",
+"狌狌":"招摇之山有兽，状如禺而白耳，伏行人走，名曰狌狌，食之善走。它能知往事，通晓人事，却不知未来。狌狌像极了人：记得来路，却要自己走出前路。"};
+
 const ART={
 "九尾狐":{f:"fox",hab:"forest",sky:["#2b1b4d","#7a2e5e","#e88ca0"],b:"#eab98a",d:"#b45f33",l:"#fff7e8",a:"#ff9eb5"},
 "应龙":{f:"dragon",hab:"rain",sky:["#0d2b4d","#17617d","#7fd4c1"],b:"#3fa7a0",d:"#14586b",l:"#bff3e2",a:"#ffd76e",wing:1},
@@ -638,7 +666,7 @@ function drawPixelBeast(card,cx,cy,w,h,now){
 }
 
 
-/* ---------- v0.5 Holo闪卡层: 自写Canvas, 只闪画框, 随指针/触摸, 稀有度分档 ---------- */
+/* ---------- v0.6 精致排版+典故缩略展开 Holo闪卡层: 自写Canvas, 只闪画框, 随指针/触摸, 稀有度分档 ---------- */
 let holoTX=0.68,holoTY=0.32,holoX=0.68,holoY=0.32,holoLast=0,exporting=false;
 let shareImg=null,shareCard=null,shareURL="";
 const HOLO={N:{shine:0.04,glare:0.05,sat:0,spark:0},R:{shine:0.12,glare:0.12,sat:38,spark:0},
@@ -759,35 +787,39 @@ function drawCard(card,cx,cy,w,now,mini){
   ctx.fillStyle="rgba(10,14,22,.72)";rr(x+10,y+12,136,26,13);ctx.fill();text(card.rarity+" · "+rc.label,x+38,y+25,15,rc.color,"left",true);
   if(card.isNew){ctx.fillStyle="#c2185b";rr(x+w-62,y+13,50,24,12);ctx.fill();
     text("NEW!",x+w-37,y+26,13,"#fff","center",true);}
-  text(card.name,cx,y+h*0.520,w*0.088,"#fff","center",true);
+  /* 名字区: 大字+称号一行, 留白呼吸 */
+  text(card.name,cx,y+h*0.498,w*0.090,"#fff","center",true);
   const cul=CULTURE[card.name]||["","",""];
-  text("「"+card.title+"」 "+card.era+" · "+card.region,cx,y+h*0.562,11.5,"#c9d4e6");
-  text(cul[0]+" · 象征"+cul[1],cx,y+h*0.590,11.5,"#ffd76e","center",true);
-  text(cul[2],cx,y+h*0.617,10.5,"#e8e2d0");
-  /* 寿元条 */
-  text("寿元 "+card.age+"/"+card.life+"岁 · "+card.nature+" · 职司"+card.duty,x+18,y+h*0.645,11,"#b9c2d0","left");
-  ctx.fillStyle="#2a3242";rr(x+18,y+h*0.665,w-36,7,3.5);ctx.fill();
-  g=ctx.createLinearGradient(x,y,x+w,y);g.addColorStop(0,rc.dark);g.addColorStop(1,rc.color);
-  ctx.fillStyle=g;rr(x+18,y+h*0.665,(w-36)*Math.min(1,card.age/card.life),7,3.5);ctx.fill();
-  /* 六维雷达 */
+  text("「"+card.title+"」 · "+card.era+" · "+card.region,cx,y+h*0.548,11.5,"#9fb0c3");
+  /* 金色分隔饰线 */
+  ctx.strokeStyle="rgba(255,215,110,.55)";ctx.lineWidth=1;
+  ctx.beginPath();ctx.moveTo(x+26,y+h*0.572);ctx.lineTo(cx-14,y+h*0.572);
+  ctx.moveTo(cx+14,y+h*0.572);ctx.lineTo(x+w-26,y+h*0.572);ctx.stroke();
+  ctx.save();ctx.translate(cx,y+h*0.572);ctx.rotate(Math.PI/4);
+  ctx.fillStyle="#ffd76e";ctx.fillRect(-3.5,-3.5,7,7);ctx.restore();
+  /* 典故缩略面板: 一行精炼+展开入口, 点开看完整版 */
+  const px=x+16,pw=w-32,py=y+h*0.590,ph=h*0.105;
+  ctx.fillStyle="rgba(255,215,110,.08)";rr(px,py,pw,ph,12);ctx.fill();
+  ctx.strokeStyle="rgba(255,215,110,.45)";ctx.lineWidth=1;rr(px,py,pw,ph,12);ctx.stroke();
+  text("典故",px+14,py+ph*0.30,11,"#ffd76e","left",true);
+  text(cul[0]+" · 象征"+cul[1],px+44,py+ph*0.30,10.5,"#e8e2d0","left");
+  text("展开 ›",px+pw-14,py+ph*0.30,11.5,"#ffd76e","right",true);
+  const brief=cul[2].length>19?cul[2].slice(0,19)+"…":cul[2];
+  text(brief,cx,py+ph*0.72,11.5,"#c9d4e6");
+  if(hero)storyRect={x:px,y:py,w:pw,h:ph,card};
+  /* 六维: 3x2芯片格, 干净对齐 */
   const labels=["体魄","灵智","福缘","名望","气运","容貌"];
-  const rcx=x+w*0.30,rcy=y+h*0.832,RAD=w*0.155;
-  for(let ring=1;ring<=3;ring++){ctx.strokeStyle="rgba(159,176,195,.28)";ctx.lineWidth=1;ctx.beginPath();
-    for(let i=0;i<6;i++){const a=-Math.PI/2+i*Math.PI/3,px=rcx+Math.cos(a)*RAD*ring/3,py=rcy+Math.sin(a)*RAD*ring/3;
-      i?ctx.lineTo(px,py):ctx.moveTo(px,py);}ctx.closePath();ctx.stroke();}
-  ctx.beginPath();
-  card.stats.forEach((v,i)=>{const a=-Math.PI/2+i*Math.PI/3,px=rcx+Math.cos(a)*RAD*v/100,py=rcy+Math.sin(a)*RAD*v/100;
-    i?ctx.lineTo(px,py):ctx.moveTo(px,py);});
-  ctx.closePath();ctx.fillStyle=rc.color+"55";ctx.fill();ctx.strokeStyle=rc.color;ctx.lineWidth=2;ctx.stroke();
-  labels.forEach((lb,i)=>{const a=-Math.PI/2+i*Math.PI/3;
-    text(lb,x+w*0.545,y+h*0.738+i*h*0.030,12,"#d8dfec","left");
-    text(String(card.stats[i]),x+w*0.70,y+h*0.738+i*h*0.030,12,rc.color,"left",true);
-    ctx.fillStyle="#2a3242";rr(x+w*0.765,y+h*0.738+i*h*0.030-3,w*0.17,6,3);ctx.fill();
-    ctx.fillStyle=rc.color;rr(x+w*0.765,y+h*0.738+i*h*0.030-3,w*0.17*card.stats[i]/100,6,3);ctx.fill();});
-  text(card.talents.length?"天赋："+card.talents.join(" · "):"天赋：—",cx,y+h*0.940,13,"#ffd76e","center",true);
-  text("「此刻心愿："+card.wish+"」",cx,y+h*0.970,12,"#e8e2d0");
+  const gy=y+h*0.720,gh=h*0.150,gw=(w-32-12)/3;
+  labels.forEach((lb,i)=>{const col=i%3,row=(i/3)|0;
+    const gx=x+16+col*(gw+6),gyy=gy+row*(gh/2+5),ghh=gh/2;
+    ctx.fillStyle="rgba(42,50,66,.55)";rr(gx,gyy,gw,ghh,9);ctx.fill();
+    text(lb,gx+gw/2,gyy+ghh*0.32,10.5,"#8b97a9");
+    text(String(card.stats[i]),gx+gw/2,gyy+ghh*0.72,16,rc.color,"center",true);});
+  /* 页脚: 天赋+心愿各一行 */
+  text(card.talents.length?"天赋 · "+card.talents.join(" / "):"天赋 · 尚未觉醒",cx,y+h*0.905,12,"#ffd76e","center",true);
+  text("「"+card.wish+"」",cx,y+h*0.945,11.5,"#b9c2d0");
   text("#"+card.seed.toString(36).toUpperCase(),x+w-14,y+h*0.452,9.5,"rgba(255,255,255,.55)","right");
-  text(PIX_COLORS[card.rarity]+"色像素·Bayer抖动",x+14,y+h*0.452,9.5,"rgba(255,255,255,.55)","left");
+  text(PIX_COLORS[card.rarity]+"色像素",x+14,y+h*0.452,9.5,"rgba(255,255,255,.55)","left");
   if(hero)ctx.restore();
 }
 function drawCardBack(cx,cy,w,now){
@@ -907,6 +939,58 @@ async function saveShare(){
   }catch(e){if(e&&e.name==="AbortError")return;}
   downloadShare();
 }
+
+/* ---------- 典故完整版页 ---------- */
+function wrapText(str,x,y,maxW,size,color,lh,align){
+  ctx.font=size+"px sans-serif";let line="",yy=y;
+  for(const ch of str){if(ctx.measureText(line+ch).width>maxW&&line){
+      text(line,x,yy,size,color,align||"left");yy+=lh;line=ch;}else line+=ch;}
+  if(line){text(line,x,yy,size,color,align||"left");yy+=lh;}
+  return yy;}
+function openStory(card,ret){storyCard=card;storyReturn=ret||view;view="story";sfx.pop();}
+function drawStory(now){
+  const card=storyCard;if(!card){view="home";return;}
+  const cx=W*0.47,rc=RAR[card.rarity],cul=CULTURE[card.name]||["","",""];
+  const cw=Math.min(W*0.86,360),x=cx-cw/2;
+  /* 顶部画框 */
+  const ah=cw*0.46,ay=H*0.075;
+  let g=ctx.createLinearGradient(x,ay,x+cw,ay+ah);
+  g.addColorStop(0,rc.color);g.addColorStop(0.5,rc.dark);g.addColorStop(1,rc.color);
+  ctx.fillStyle=g;rr(x-3,ay-3,cw+6,ah+6,19);ctx.fill();
+  drawPixelArt(card,x,ay,cw,ah,now);drawHolo(card,x,ay,cw,ah,now);
+  ctx.fillStyle="rgba(10,14,22,.72)";rr(x+10,ay+10,136,26,13);ctx.fill();
+  text(card.rarity+" · "+rc.label,x+24,ay+23,14,rc.color,"left",true);
+  let y=ay+ah+34;
+  text(card.name,cx,y,34,"#fff","center",true);y+=30;
+  text("「"+card.title+"」 · "+card.era+" · "+card.region,cx,y,13,"#9fb0c3");y+=26;
+  /* 出处/象征双芯片 */
+  const chipW=(cw-12)/2;
+  [[cul[0],"出处"],["象征 · "+cul[1],"精神"]].forEach((c,i)=>{
+    const gx=x+i*(chipW+12);
+    ctx.fillStyle="rgba(255,215,110,.10)";rr(gx,y,chipW,40,11);ctx.fill();
+    ctx.strokeStyle="rgba(255,215,110,.45)";ctx.lineWidth=1;rr(gx,y,chipW,40,11);ctx.stroke();
+    text(c[1],gx+chipW/2,y+12,10,"#8b97a9");
+    text(c[0],gx+chipW/2,y+28,13.5,"#ffd76e","center",true);});
+  y+=58;
+  text("— 典 故 全 文 —",cx,y,13,"#ffd76e","center",true);y+=24;
+  y=wrapText(STORY[card.name]||cul[2],x+6,y,cw-12,15,"#e8e2d0",24,"left");
+  y+=8;
+  text("典故为通俗演绎 · 出自中华典籍",cx,y,10.5,"#7d8aa0");y+=26;
+  /* 档案行 */
+  const info=[["寿元",card.age+"/"+card.life+"岁"],["性格",card.nature],
+    ["职司",card.duty],["天赋",card.talents.join(" / ")||"尚未觉醒"]];
+  info.forEach((c,i)=>{const col=i%2,row=(i/2)|0;
+    const gx=x+col*(chipW+12),gy=y+row*46;
+    ctx.fillStyle="rgba(42,50,66,.55)";rr(gx,gy,chipW,40,11);ctx.fill();
+    text(c[0],gx+14,gy+20,11,"#8b97a9","left");
+    text(c[1],gx+chipW-14,gy+20,13,"#e8e2d0","right",true);});
+  y+=100;
+  text("「此刻心愿："+card.wish+"」",cx,y,13,"#ffd76e");y+=30;
+  const bw=Math.min(W*0.34,150),safeB=H*0.80;
+  const by=Math.min(y+6,safeB-54);
+  btn(cx-bw-8,by,bw,50,"分享图",()=>openShare(card),"#7b3fd4");
+  btn(cx+8,by,bw,50,"返回",()=>{view=storyReturn;sfx.click();},"#33415c");
+}
 /* ---------- 主绘制 ---------- */
 function draw(now){
   buttons.length=0;
@@ -955,7 +1039,7 @@ function draw(now){
       const p=Math.min(1,(now-a.flipT)/750),ease=1-Math.pow(1-p,3);
       if(a.ten){
         text("十连结果",cx,H*0.065,26,"#ffd76e","center",true);
-        text("点卡翻开 · 已翻 "+tenFlip.filter(v=>v>0).length+"/10",cx,H*0.105,13.5,"#9fb0c3");
+        text("点卡翻开 · 再点看典故 · 已翻 "+tenFlip.filter(v=>v>0).length+"/10",cx,H*0.105,13.5,"#9fb0c3");
         a.cards.forEach((c,i)=>{const col=i%5,row=(i/5)|0;
           const ccx=W*0.105+col*W*0.152,ccy=H*0.27+row*H*0.21,cw=W*0.145;
           const fp=tenFlip[i]?Math.min(1,(now-tenFlip[i])/420):0;
@@ -965,6 +1049,7 @@ function draw(now){
           if(fp<0.5)drawCardBack(ccx,ccy,cw,now);else drawCard(c,ccx,ccy,cw,now,true);
           ctx.restore();
           buttons.push({x:ccx-cw/2,y:ccy-cw*0.71,w:cw,h:cw*1.42,fn:()=>{
+            if(tenFlip[i]&&now-tenFlip[i]>500){openStory(c,"tear");return;}
             if(!tenFlip[i]){tenFlip[i]=performance.now();sfx.flip();
               setTimeout(()=>sfx.sting(c.rarity),200);
               if(c.rarity==="SR"||c.rarity==="SSR"||c.rarity==="UR")burst(ccx,ccy,RAR[c.rarity].color,26,3);}}});
@@ -987,11 +1072,13 @@ function draw(now){
         if(p<0.42)drawCardBack(cx,cardY,Math.min(W*0.72,320),now);
         else drawCard(a.card,cx,cardY,Math.min(W*0.72,320),now,false);
         ctx.restore();
-        if(p>=1){const bw=Math.min(W*0.22,110);
+        if(p>=1){if(storyRect&&storyRect.card===a.card)
+            buttons.push({...storyRect,fn:()=>openStory(a.card,"tear")});
+          const bw=Math.min(W*0.22,110);
           btn(cx-bw*1.5-6,safeB-54,bw,50,"再撕一包",()=>startTear(false),"#b7791f");
           btn(cx-bw/2,safeB-54,bw,50,"分享图",()=>openShare(a.card),"#7b3fd4");
           btn(cx+bw/2+6,safeB-54,bw,50,"回主页",()=>{view="home";tearAnim=null;sfx.click();},"#33415c");
-          text("手指在卡上滑动, 看闪卡光泽",cx,safeB-72,12,"#7d8aa0");}
+          text("点典故看全文 · 滑动看闪卡光泽",cx,safeB-72,12,"#7d8aa0");}
       }
     }
   }else if(view==="dex"){
@@ -1008,10 +1095,11 @@ function draw(now){
       const col=i%4,row=(i/4)|0,ccx=W*0.115+col*W*0.195,ccy=H*0.225+row*H*0.135;
       drawCard(card,ccx,ccy,W*0.165,now,true);
       text(save.starred[k]?"★":"☆",ccx+W*0.065,ccy-H*0.055,17,save.starred[k]?"#ffd76e":"#8b97a9","center",true);
-      buttons.push({x:ccx-W*0.085,y:ccy-H*0.065,w:W*0.17,h:H*0.13,fn:()=>{
+      buttons.push({x:ccx+W*0.045,y:ccy-H*0.075,w:W*0.04,h:H*0.04,fn:()=>{
         if(save.starred[k])delete save.starred[k];else save.starred[k]=1;
-        persist();checkAch(null);sfx.pop();}});});
-    text("点卡标星收藏 · 显示"+Math.min(24,keys.length)+"/"+keys.length+"种",cx,H*0.735,12.5,"#7d8aa0");
+        persist();checkAch(null);sfx.pop();}});
+      buttons.push({x:ccx-W*0.085,y:ccy-H*0.065,w:W*0.17,h:H*0.13,fn:()=>openStory(card,"dex")});});
+    text("点卡看典故 · 点☆收藏 · 显示"+Math.min(24,keys.length)+"/"+keys.length+"种",cx,H*0.735,12.5,"#7d8aa0");
     btn(cx-75,safeB-54,150,50,"回主页",()=>{view="home";sfx.click();},"#33415c");
   }else if(view==="ach"){
     text("成就奖杯 "+Object.keys(save.ach).length+"/"+ACH.length,cx,H*0.065,26,"#ffd76e","center",true);
@@ -1071,6 +1159,8 @@ function draw(now){
     btn(cx-bw-8,by,bw,50,"保存/分享图片",()=>saveShare(),"#7b3fd4");
     btn(cx+8,by,bw,50,"返回卡面",()=>{view="tear";sfx.click();},"#33415c");
     text("保存为PNG · 含典故与编号 · 也可截图",cx,by+68,12,"#7d8aa0");
+  }else if(view==="story"){
+    drawStory(now);
   }else if(view==="odds"){
     text("概率说明",cx,H*0.09,26,"#ffd76e","center",true);
     {const o=liveOdds();
