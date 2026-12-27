@@ -5,8 +5,8 @@
 </head><body><canvas id="c"></canvas>
 <script>
 "use strict";
-/* 《山海万灵》v0.4 市场主题包+等级动态概率+宝箱+图鉴筛选收藏+存档码 (2026-12-27) 每卡专属插画 原创主题/数据/文案/美术, 只学100bcards机制结构
-   精致卡面 + 跟手撕包 + 翻卡光效 + 合成音效 + 成就 + 每抽必记 + 保底透明
+/* 《山海万灵》v0.5 Holo闪卡层+真像素量化Bayer抖动+分享图导出 (2026-12-27) 保留市场/保底/图鉴/一卡一典故 每卡专属插画 原创主题/数据/文案/美术, 只学100bcards机制结构
+   Holo只闪画框随指针/触摸+径向glare稀有度分档(自写Canvas,学原理不抄代码) + median-cut palette量化+Bayer4x4抖动稀有度分色数 + 分享PNG导出
    全Canvas绘制, 安全区右18%底20%不放核心按钮, 单文件零外链 */
 const cv=document.getElementById('c');let ctx=cv.getContext('2d');
 let W=0,H=0,DPR=1;
@@ -638,42 +638,114 @@ function drawPixelBeast(card,cx,cy,w,h,now){
 }
 
 
-/* 像素点渲染: 精细原画低清离屏(112x78)再最近邻放大, 如100bcards像素卡, 省包体 */
+/* ---------- v0.5 Holo闪卡层: 自写Canvas, 只闪画框, 随指针/触摸, 稀有度分档 ---------- */
+let holoTX=0.68,holoTY=0.32,holoX=0.68,holoY=0.32,holoLast=0,exporting=false;
+let shareImg=null,shareCard=null,shareURL="";
+const HOLO={N:{shine:0.04,glare:0.05,sat:0,spark:0},R:{shine:0.12,glare:0.12,sat:38,spark:0},
+ SR:{shine:0.22,glare:0.20,sat:72,spark:10},SSR:{shine:0.34,glare:0.28,sat:92,spark:18},
+ UR:{shine:0.44,glare:0.36,sat:100,spark:26}}; /* 目检调校: 闪而不洗白原画 */
+const PIX_COLORS={N:12,R:18,SR:28,SSR:40,UR:56}; /* 稀有度分色数: 越稀有颜色越丰富 */
+function drawHolo(card,x,y,w,h,now){
+  const cfg=HOLO[card.rarity]||HOLO.N,mini=w<130;
+  const shine=cfg.shine*(mini?0.55:1),glare=cfg.glare*(mini?0.6:1);
+  ctx.save();rr(x,y,w,h,12);ctx.clip(); /* clip只闪画框, 文字区不闪 */
+  /* 彩虹斜纹: 对角渐变, 位置随指针横纵移动, overlay保明暗 */
+  const shift=(holoX+holoY-1)*w*0.85;
+  const diag=ctx.createLinearGradient(x-w*0.55+shift,y+h,x+w*0.55+shift,y);
+  const hues=[0,45,95,155,205,265,325];
+  hues.forEach((hue,i)=>{const t=i/(hues.length-1);
+    diag.addColorStop(Math.max(0,Math.min(1,t-0.055)),"hsla("+((hue+holoX*70)%360)+","+cfg.sat+"%,66%,"+(shine*0.28)+")");
+    diag.addColorStop(t,"hsla("+((hue+holoX*70)%360)+","+cfg.sat+"%,66%,"+shine+")");});
+  ctx.globalCompositeOperation="overlay";ctx.fillStyle=diag;ctx.fillRect(x,y,w,h);
+  /* 斜向白闪带: 跟随指针横位置 */
+  const bx=x+(holoX*1.5-0.25)*w;
+  const band=ctx.createLinearGradient(bx-w*0.42,y+h,bx+w*0.42,y);
+  band.addColorStop(0,"rgba(255,255,255,0)");band.addColorStop(0.5,"rgba(255,255,255,"+(glare*0.55)+")");
+  band.addColorStop(1,"rgba(255,255,255,0)");
+  ctx.globalCompositeOperation="screen";ctx.fillStyle=band;ctx.fillRect(x,y,w,h);
+  /* 径向glare: 指针处高光 */
+  const gx=x+holoX*w,gy=y+holoY*h;
+  const rg=ctx.createRadialGradient(gx,gy,2,gx,gy,w*0.78);
+  rg.addColorStop(0,"rgba(255,255,255,"+(glare*0.8)+")");rg.addColorStop(0.45,"rgba(255,255,255,"+(glare*0.25)+")");
+  rg.addColorStop(1,"rgba(255,255,255,0)");
+  ctx.fillStyle=rg;ctx.fillRect(x,y,w,h);
+  /* SR+ 星芒闪点: 靠近指针越亮, 随时间微闪 */
+  if(cfg.spark&&!mini){const r=rng(card.seed^0x40f0);
+    for(let i=0;i<cfg.spark;i++){const px=x+r()*w,py=y+r()*h,sz=2.2+r()*3.4;
+      const dist=Math.hypot(px-gx,py-gy)/(w*0.85);
+      const a=shine*(0.25+0.75*Math.max(0,1-dist))*(0.65+0.35*Math.sin(now/280+i*1.7));
+      if(a<0.03)continue;ctx.globalAlpha=Math.min(1,a);ctx.fillStyle="#fffbe8";
+      ctx.fillRect(px-sz,py-0.8,sz*2,1.6);ctx.fillRect(px-0.8,py-sz,1.6,sz*2);
+      ctx.fillRect(px-1.4,py-1.4,2.8,2.8);}
+    ctx.globalAlpha=1;}
+  ctx.restore();
+}
+/* ---------- v0.5 真像素量化: median-cut palette + Bayer4x4有序抖动 ---------- */
+const BAYER4=[[0,8,2,10],[12,4,14,6],[3,11,1,9],[15,7,13,5]];
+const _quantInfo={};
+function quantizeCanvas(off,rarity){
+  const K=PIX_COLORS[rarity]||18,Wd=off.width,Ht=off.height,c=off.getContext('2d');
+  const img=c.getImageData(0,0,Wd,Ht),d=img.data,pixels=[];
+  for(let i=0;i<d.length;i+=4)pixels.push([d[i],d[i+1],d[i+2]]);
+  let boxes=[pixels];
+  while(boxes.length<K){
+    let bi=-1,bRange=-1,bCh=0;
+    boxes.forEach((box,idx)=>{if(box.length<2)return;
+      const mn=[255,255,255],mx=[0,0,0];
+      for(const px of box)for(let ch=0;ch<3;ch++){if(px[ch]<mn[ch])mn[ch]=px[ch];if(px[ch]>mx[ch])mx[ch]=px[ch];}
+      for(let ch=0;ch<3;ch++){const range=(mx[ch]-mn[ch])*Math.sqrt(box.length);
+        if(range>bRange){bRange=range;bi=idx;bCh=ch;}}});
+    if(bi<0)break;
+    const box=boxes.splice(bi,1)[0];box.sort((a,b)=>a[bCh]-b[bCh]);
+    const mid=box.length>>1;boxes.push(box.slice(0,mid),box.slice(mid));}
+  const palette=boxes.map(box=>{const s=[0,0,0];
+    for(const px of box){s[0]+=px[0];s[1]+=px[1];s[2]+=px[2];}
+    return [Math.round(s[0]/box.length),Math.round(s[1]/box.length),Math.round(s[2]/box.length)];});
+  const spread=Math.max(6,Math.min(30,340/K)),used=new Set();
+  for(let y=0;y<Ht;y++)for(let x=0;x<Wd;x++){
+    const i=(y*Wd+x)*4,th=(BAYER4[y&3][x&3]/16-0.5)*spread;
+    const r=d[i]+th,g=d[i+1]+th,b=d[i+2]+th;
+    let best=0,bd=1e12;
+    for(let j=0;j<palette.length;j++){const q=palette[j];
+      const dd=(r-q[0])*(r-q[0])+(g-q[1])*(g-q[1])+(b-q[2])*(b-q[2]);
+      if(dd<bd){bd=dd;best=j;}}
+    const q=palette[best];d[i]=q[0];d[i+1]=q[1];d[i+2]=q[2];d[i+3]=255;used.add(best);}
+  c.putImageData(img,0,0);
+  return {k:K,palette:palette.length,unique:used.size,spread:+spread.toFixed(1)};
+}
+/* 像素点渲染: 精细原画低清离屏(112x78)量化后最近邻放大, 省包体 */
 const _pixCache={};
 function drawPixelArt(card,x,y,w,h,now){
   const key=card.name+"|"+card.rarity;
   let off=_pixCache[key];
   if(!off){off=document.createElement('canvas');off.width=112;off.height=78;
     const main=ctx;ctx=off.getContext('2d');ctx.setTransform(1,0,0,1,0,0);
-    try{drawSpeciesArt(card,0,0,112,78,0);}finally{ctx=main;}
+    try{drawSpeciesArt(card,0,0,112,78,0);_quantInfo[key]=quantizeCanvas(off,card.rarity);}finally{ctx=main;}
     _pixCache[key]=off;}
   ctx.save();rr(x,y,w,h,12);ctx.clip();
   ctx.imageSmoothingEnabled=false;
   ctx.drawImage(off,x,y,w,h);
-  ctx.imageSmoothingEnabled=true;
-  /* 像素闪光点 */
-  const r=rng(card.seed^0x99dd);ctx.fillStyle="#fff3cf";
-  const cell=Math.max(3,w/56);
-  for(let i=0;i<14;i++){ctx.globalAlpha=0.3+r()*0.6;
-    ctx.fillRect(x+Math.floor(r()*56)*cell,y+Math.floor(r()*39)*cell,cell,cell);}
-  ctx.globalAlpha=1;ctx.restore();
+  ctx.imageSmoothingEnabled=true;ctx.restore(); /* 不再叠非palette闪点, 闪光交给Holo层 */
 }
 
 function drawCard(card,cx,cy,w,now,mini){
   const h=w*1.42,x=cx-w/2,y=cy-h/2,rc=RAR[card.rarity],r=rng(card.seed^0x51ab);
   const fancy=card.rarity==="SSR"||card.rarity==="UR";
+  const hero=!mini&&w>200&&!exporting;
+  if(hero){const tx=holoX-0.5,ty=holoY-0.5;
+    ctx.fillStyle="rgba(0,0,0,.45)";rr(x+tx*16,y+12+ty*8,w,h,18);ctx.fill();
+    ctx.save();ctx.translate(cx,cy);
+    ctx.transform(1-Math.abs(tx)*0.10,tx*0.07,-ty*0.03,1-Math.abs(ty)*0.06,0,0);
+    ctx.translate(-cx,-cy);}
   /* 外框: 稀有度渐变+烫金流光 */
   let g=ctx.createLinearGradient(x,y,x+w,y+h);
   g.addColorStop(0,rc.color);g.addColorStop(0.5,rc.dark);g.addColorStop(1,rc.color);
   ctx.fillStyle=g;rr(x-3,y-3,w+6,h+6,19);ctx.fill();
   ctx.fillStyle="#151c2a";rr(x,y,w,h,16);ctx.fill();
-  if(fancy){ctx.save();rr(x-3,y-3,w+6,h+6,19);ctx.clip();
-    const sx=x+((now/9)%(w*2.2))-w*0.6;
-    const sg=ctx.createLinearGradient(sx,0,sx+w*0.35,0);
-    sg.addColorStop(0,"rgba(255,255,255,0)");sg.addColorStop(0.5,"rgba(255,240,190,.45)");sg.addColorStop(1,"rgba(255,255,255,0)");
-    ctx.fillStyle=sg;ctx.fillRect(x-3,y-3,w+6,h+6);ctx.restore();}
+  /* 整卡扫光已移除: Holo只闪画框(见drawHolo) */
   const sx0=x+8,sy0=y+8,sw=w-16,sh=h*0.435;
   drawPixelArt(card,sx0,sy0,sw,sh,now);
+  drawHolo(card,sx0,sy0,sw,sh,now);
   if(mini){
     text(card.rarity,x+7,y+13,Math.max(10,w*0.17),rc.color,"left",true);
     if(card.isNew){ctx.fillStyle="#c2185b";ctx.beginPath();ctx.arc(x+w-9,y+11,7,0,6.29);ctx.fill();
@@ -689,14 +761,14 @@ function drawCard(card,cx,cy,w,now,mini){
     text("NEW!",x+w-37,y+26,13,"#fff","center",true);}
   text(card.name,cx,y+h*0.542,w*0.102,"#fff","center",true);
   const cul=CULTURE[card.name]||["","",""];
-  text("「"+card.title+"」 "+card.era+" · "+card.region,cx,y+h*0.598,12.5,"#c9d4e6");
-  text(cul[0]+" · 象征"+cul[1],cx,y+h*0.628,12,"#ffd76e","center",true);
-  text(cul[2],cx,y+h*0.654,11,"#e8e2d0");
+  text("「"+card.title+"」 "+card.era+" · "+card.region,cx,y+h*0.590,11.5,"#c9d4e6");
+  text(cul[0]+" · 象征"+cul[1],cx,y+h*0.618,11.5,"#ffd76e","center",true);
+  text(cul[2],cx,y+h*0.644,10.5,"#e8e2d0");
   /* 寿元条 */
-  text("寿元 "+card.age+"/"+card.life+"岁 · "+card.nature+" · 职司"+card.duty,x+18,y+h*0.682,11.5,"#b9c2d0","left");
-  ctx.fillStyle="#2a3242";rr(x+18,y+h*0.700,w-36,7,3.5);ctx.fill();
+  text("寿元 "+card.age+"/"+card.life+"岁 · "+card.nature+" · 职司"+card.duty,x+18,y+h*0.672,11,"#b9c2d0","left");
+  ctx.fillStyle="#2a3242";rr(x+18,y+h*0.692,w-36,7,3.5);ctx.fill();
   g=ctx.createLinearGradient(x,y,x+w,y);g.addColorStop(0,rc.dark);g.addColorStop(1,rc.color);
-  ctx.fillStyle=g;rr(x+18,y+h*0.700,(w-36)*Math.min(1,card.age/card.life),7,3.5);ctx.fill();
+  ctx.fillStyle=g;rr(x+18,y+h*0.692,(w-36)*Math.min(1,card.age/card.life),7,3.5);ctx.fill();
   /* 六维雷达 */
   const labels=["体魄","灵智","福缘","名望","气运","容貌"];
   const rcx=x+w*0.30,rcy=y+h*0.832,RAD=w*0.155;
@@ -715,6 +787,8 @@ function drawCard(card,cx,cy,w,now,mini){
   text(card.talents.length?"天赋："+card.talents.join(" · "):"天赋：—",cx,y+h*0.945,13,"#ffd76e","center",true);
   text("「此刻心愿："+card.wish+"」",cx,y+h*0.978,12,"#e8e2d0");
   text("#"+card.seed.toString(36).toUpperCase(),x+w-14,y+h*0.452,9.5,"rgba(255,255,255,.55)","right");
+  text(PIX_COLORS[card.rarity]+"色像素·Bayer抖动",x+14,y+h*0.452,9.5,"rgba(255,255,255,.55)","left");
+  if(hero)ctx.restore();
 }
 function drawCardBack(cx,cy,w,now){
   const h=w*1.42,x=cx-w/2,y=cy-h/2;
@@ -789,9 +863,55 @@ function finishTear(now){
   setTimeout(()=>sfx.sting(best.rarity),260);
   if(navigator.vibrate&&(best.rarity==="SSR"||best.rarity==="UR"))navigator.vibrate([60,40,90]);
 }
+/* ---------- v0.5 分享卡导出图: 离屏2x渲染PNG, 含典故/编号, Holo角度烘焙 ---------- */
+function makeShareImage(card){
+  const S=2,LW=390,LH=552,off=document.createElement('canvas');
+  off.width=LW*S;off.height=LH*S;
+  const main=ctx,px0=holoX,py0=holoY;ctx=off.getContext('2d');exporting=true;
+  holoX=0.72;holoY=0.28; /* 烘焙一个好看的闪卡角度 */
+  try{
+    ctx.setTransform(S,0,0,S,0,0);
+    const g=ctx.createLinearGradient(0,0,0,LH);g.addColorStop(0,"#1a2740");g.addColorStop(1,"#0a0e16");
+    ctx.fillStyle=g;ctx.fillRect(0,0,LW,LH);
+    const br=rng(777);ctx.fillStyle="rgba(255,255,255,.6)";
+    for(let i=0;i<70;i++){ctx.globalAlpha=0.15+br()*0.45;ctx.fillRect(br()*LW,br()*LH,1.8,1.8);}
+    ctx.globalAlpha=1;
+    ctx.strokeStyle="rgba(255,215,110,.75)";ctx.lineWidth=2;rr(10,10,LW-20,LH-20,20);ctx.stroke();
+    ctx.strokeStyle="rgba(255,215,110,.30)";ctx.lineWidth=1;rr(16,16,LW-32,LH-32,16);ctx.stroke();
+    text("山 海 万 灵",LW/2,42,30,"#ffd76e","center",true);
+    const cul=CULTURE[card.name]||["","",""];
+    text("一卡一典故 · "+cul[0],LW/2,68,13,"#e8e2d0");
+    drawCard(card,LW/2,292,292,performance.now(),false);
+    text("「"+cul[2]+"」",LW/2,518,12.5,"#ffd76e","center",true);
+    text("#"+card.seed.toString(36).toUpperCase()+" · 全免费无付费抽卡 · 概率明示",LW/2,538,10.5,"#8b97a9");
+  }finally{ctx=main;exporting=false;holoX=px0;holoY=py0;}
+  return off;
+}
+function openShare(card){
+  shareCard=card;shareURL=makeShareImage(card).toDataURL('image/png');
+  shareImg=new Image();shareImg.src=shareURL;view="share";sfx.pop();
+}
+function downloadShare(){
+  if(!shareURL||!shareCard)return;
+  const a=document.createElement('a');a.href=shareURL;
+  a.download="shanhai-"+shareCard.name+"-"+shareCard.rarity+".png";
+  document.body.appendChild(a);a.click();a.remove();
+}
+async function saveShare(){
+  try{
+    if(navigator.share&&navigator.canShare&&shareURL){
+      const blob=await (await fetch(shareURL)).blob();
+      const file=new File([blob],"shanhai-"+shareCard.name+"-"+shareCard.rarity+".png",{type:"image/png"});
+      if(navigator.canShare({files:[file]})){
+        await navigator.share({files:[file],title:"山海万灵 · "+shareCard.name});return;}}
+  }catch(e){if(e&&e.name==="AbortError")return;}
+  downloadShare();
+}
 /* ---------- 主绘制 ---------- */
 function draw(now){
   buttons.length=0;
+  if(now-holoLast>2600){holoTX=0.5+0.38*Math.sin(now/1500);holoTY=0.5+0.30*Math.sin(now/2100+1.3);}
+  holoX+=(holoTX-holoX)*0.10;holoY+=(holoTY-holoY)*0.10;
   const g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,"#16202f");g.addColorStop(1,"#0a0e16");
   ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
   /* 背景星尘 */
@@ -867,9 +987,11 @@ function draw(now){
         if(p<0.42)drawCardBack(cx,cardY,Math.min(W*0.72,320),now);
         else drawCard(a.card,cx,cardY,Math.min(W*0.72,320),now,false);
         ctx.restore();
-        if(p>=1){const bw=Math.min(W*0.34,150);
-          btn(cx-bw-8,safeB-54,bw,50,"再撕一包",()=>startTear(false),"#b7791f");
-          btn(cx+8,safeB-54,bw,50,"回主页",()=>{view="home";tearAnim=null;sfx.click();},"#33415c");}
+        if(p>=1){const bw=Math.min(W*0.22,110);
+          btn(cx-bw*1.5-6,safeB-54,bw,50,"再撕一包",()=>startTear(false),"#b7791f");
+          btn(cx-bw/2,safeB-54,bw,50,"分享图",()=>openShare(a.card),"#7b3fd4");
+          btn(cx+bw/2+6,safeB-54,bw,50,"回主页",()=>{view="home";tearAnim=null;sfx.click();},"#33415c");
+          text("手指在卡上滑动, 看闪卡光泽",cx,safeB-72,12,"#7d8aa0");}
       }
     }
   }else if(view==="dex"){
@@ -939,6 +1061,16 @@ function draw(now){
     if(save.chests>0)btn(cx-110,H*0.615,220,46,"🎁 开宝箱得幸运包 ×"+save.chests,()=>{
       save.chests--;save._chest=true;persist();checkAch(null);startTear(false,"lucky");},"#b7791f");
     btn(cx-75,safeB-54,150,50,"回主页",()=>{view="home";sfx.click();},"#33415c");
+  }else if(view==="share"&&shareImg){
+    text("分享图已生成",cx,H*0.055,24,"#ffd76e","center",true);
+    const iw=Math.min(W*0.72,320),ih=iw*552/390,ix=cx-iw/2,iy=H*0.085;
+    ctx.fillStyle="rgba(0,0,0,.45)";rr(ix+6,iy+10,iw,ih,18);ctx.fill();
+    if(shareImg.complete&&shareImg.naturalWidth)ctx.drawImage(shareImg,ix,iy,iw,ih);
+    else text("生成中…",cx,H*0.4,15,"#b9c2d0");
+    const by=Math.min(iy+ih+26,safeB-54),bw=Math.min(W*0.34,150);
+    btn(cx-bw-8,by,bw,50,"保存/分享图片",()=>saveShare(),"#7b3fd4");
+    btn(cx+8,by,bw,50,"返回卡面",()=>{view="tear";sfx.click();},"#33415c");
+    text("保存为PNG · 含典故与编号 · 也可截图",cx,by+68,12,"#7d8aa0");
   }else if(view==="odds"){
     text("概率说明",cx,H*0.09,26,"#ffd76e","center",true);
     {const o=liveOdds();
@@ -964,7 +1096,10 @@ function draw(now){
 requestAnimationFrame(draw);
 /* ---------- 输入: 按钮 + 跟手撕包 ---------- */
 let drag=null;
+function holoTrack(e){holoTX=Math.max(0,Math.min(1,e.clientX/W));
+  holoTY=Math.max(0,Math.min(1,e.clientY/H));holoLast=performance.now();}
 cv.addEventListener('pointerdown',e=>{
+  holoTrack(e);
   const b=buttons.find(b=>e.clientX>=b.x&&e.clientX<=b.x+b.w&&e.clientY>=b.y&&e.clientY<=b.y+b.h);
   if(b){b.fn();return;}
   if(view==="tear"&&tearAnim&&tearAnim.phase==="tear"){
@@ -974,6 +1109,7 @@ cv.addEventListener('pointerdown',e=>{
   }
 });
 cv.addEventListener('pointermove',e=>{
+  holoTrack(e); /* 触摸/指针滑动驱动Holo, 与撕包拖拽并行 */
   if(!drag||!tearAnim||tearAnim.phase!=="tear")return;
   const{pw}=packGeom();
   tearAnim.progress=Math.max(0,Math.min(1,drag.p0+(e.clientX-drag.x0)/(pw*0.85)));
