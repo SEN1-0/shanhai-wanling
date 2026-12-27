@@ -756,19 +756,19 @@ function drawCard(card,cx,cy,w,now,mini){
   ctx.save();ctx.translate(x+22,y+25);ctx.rotate(Math.PI/4);
   ctx.fillStyle=rc.color;ctx.fillRect(-7,-7,14,14);
   ctx.fillStyle="rgba(255,255,255,.65)";ctx.fillRect(-7,-7,7,7);ctx.restore();
-  ctx.fillStyle="rgba(10,14,22,.72)";rr(x+10,y+12,118,26,13);ctx.fill();text(card.rarity+" · "+rc.label,x+38,y+25,15,rc.color,"left",true);
+  ctx.fillStyle="rgba(10,14,22,.72)";rr(x+10,y+12,136,26,13);ctx.fill();text(card.rarity+" · "+rc.label,x+38,y+25,15,rc.color,"left",true);
   if(card.isNew){ctx.fillStyle="#c2185b";rr(x+w-62,y+13,50,24,12);ctx.fill();
     text("NEW!",x+w-37,y+26,13,"#fff","center",true);}
-  text(card.name,cx,y+h*0.542,w*0.102,"#fff","center",true);
+  text(card.name,cx,y+h*0.520,w*0.088,"#fff","center",true);
   const cul=CULTURE[card.name]||["","",""];
-  text("「"+card.title+"」 "+card.era+" · "+card.region,cx,y+h*0.590,11.5,"#c9d4e6");
-  text(cul[0]+" · 象征"+cul[1],cx,y+h*0.618,11.5,"#ffd76e","center",true);
-  text(cul[2],cx,y+h*0.644,10.5,"#e8e2d0");
+  text("「"+card.title+"」 "+card.era+" · "+card.region,cx,y+h*0.562,11.5,"#c9d4e6");
+  text(cul[0]+" · 象征"+cul[1],cx,y+h*0.590,11.5,"#ffd76e","center",true);
+  text(cul[2],cx,y+h*0.617,10.5,"#e8e2d0");
   /* 寿元条 */
-  text("寿元 "+card.age+"/"+card.life+"岁 · "+card.nature+" · 职司"+card.duty,x+18,y+h*0.672,11,"#b9c2d0","left");
-  ctx.fillStyle="#2a3242";rr(x+18,y+h*0.692,w-36,7,3.5);ctx.fill();
+  text("寿元 "+card.age+"/"+card.life+"岁 · "+card.nature+" · 职司"+card.duty,x+18,y+h*0.645,11,"#b9c2d0","left");
+  ctx.fillStyle="#2a3242";rr(x+18,y+h*0.665,w-36,7,3.5);ctx.fill();
   g=ctx.createLinearGradient(x,y,x+w,y);g.addColorStop(0,rc.dark);g.addColorStop(1,rc.color);
-  ctx.fillStyle=g;rr(x+18,y+h*0.692,(w-36)*Math.min(1,card.age/card.life),7,3.5);ctx.fill();
+  ctx.fillStyle=g;rr(x+18,y+h*0.665,(w-36)*Math.min(1,card.age/card.life),7,3.5);ctx.fill();
   /* 六维雷达 */
   const labels=["体魄","灵智","福缘","名望","气运","容貌"];
   const rcx=x+w*0.30,rcy=y+h*0.832,RAD=w*0.155;
@@ -780,12 +780,12 @@ function drawCard(card,cx,cy,w,now,mini){
     i?ctx.lineTo(px,py):ctx.moveTo(px,py);});
   ctx.closePath();ctx.fillStyle=rc.color+"55";ctx.fill();ctx.strokeStyle=rc.color;ctx.lineWidth=2;ctx.stroke();
   labels.forEach((lb,i)=>{const a=-Math.PI/2+i*Math.PI/3;
-    text(lb,x+w*0.545,y+h*0.752+i*h*0.0325,12,"#d8dfec","left");
-    text(String(card.stats[i]),x+w*0.70,y+h*0.752+i*h*0.0325,12,rc.color,"left",true);
-    ctx.fillStyle="#2a3242";rr(x+w*0.765,y+h*0.752+i*h*0.0325-3,w*0.17,6,3);ctx.fill();
-    ctx.fillStyle=rc.color;rr(x+w*0.765,y+h*0.752+i*h*0.0325-3,w*0.17*card.stats[i]/100,6,3);ctx.fill();});
-  text(card.talents.length?"天赋："+card.talents.join(" · "):"天赋：—",cx,y+h*0.945,13,"#ffd76e","center",true);
-  text("「此刻心愿："+card.wish+"」",cx,y+h*0.978,12,"#e8e2d0");
+    text(lb,x+w*0.545,y+h*0.738+i*h*0.030,12,"#d8dfec","left");
+    text(String(card.stats[i]),x+w*0.70,y+h*0.738+i*h*0.030,12,rc.color,"left",true);
+    ctx.fillStyle="#2a3242";rr(x+w*0.765,y+h*0.738+i*h*0.030-3,w*0.17,6,3);ctx.fill();
+    ctx.fillStyle=rc.color;rr(x+w*0.765,y+h*0.738+i*h*0.030-3,w*0.17*card.stats[i]/100,6,3);ctx.fill();});
+  text(card.talents.length?"天赋："+card.talents.join(" · "):"天赋：—",cx,y+h*0.940,13,"#ffd76e","center",true);
+  text("「此刻心愿："+card.wish+"」",cx,y+h*0.970,12,"#e8e2d0");
   text("#"+card.seed.toString(36).toUpperCase(),x+w-14,y+h*0.452,9.5,"rgba(255,255,255,.55)","right");
   text(PIX_COLORS[card.rarity]+"色像素·Bayer抖动",x+14,y+h*0.452,9.5,"rgba(255,255,255,.55)","left");
   if(hero)ctx.restore();
