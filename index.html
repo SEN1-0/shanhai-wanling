@@ -5,10 +5,10 @@
 </head><body><canvas id="c"></canvas>
 <script>
 "use strict";
-/* 《山海万灵》v0.2 (2026-12-27) 原创主题/数据/文案/美术, 只学100bcards机制结构
+/* 《山海万灵》v0.3 (2026-12-27) 每卡专属插画 原创主题/数据/文案/美术, 只学100bcards机制结构
    精致卡面 + 跟手撕包 + 翻卡光效 + 合成音效 + 成就 + 每抽必记 + 保底透明
    全Canvas绘制, 安全区右18%底20%不放核心按钮, 单文件零外链 */
-const cv=document.getElementById('c'),ctx=cv.getContext('2d');
+const cv=document.getElementById('c');let ctx=cv.getContext('2d');
 let W=0,H=0,DPR=1;
 function resize(){DPR=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;ctx.setTransform(DPR,0,0,DPR,0,0);}
 addEventListener('resize',resize);resize();
@@ -166,62 +166,477 @@ function stepParticles(){particles=particles.filter(p=>p.life>0);
     ctx.save();ctx.globalAlpha=Math.max(0,p.life);ctx.translate(p.x,p.y);ctx.rotate(p.rot);
     ctx.fillStyle=p.color;ctx.fillRect(-p.size/2,-p.size/2,p.size,p.size*0.6);ctx.restore();}}
 /* ---------- 精致卡面 ---------- */
-function drawBeast(card,cx,cy,w,h,now){
-  const r=rng(card.seed^0x9e37),bob=Math.sin(now/600+card.seed%10)*h*0.008;
-  ctx.save();ctx.translate(cx,cy+bob);
-  const body="hsl("+card.hue+",62%,66%)",dark="hsl("+card.hue+",55%,42%)",light="hsl("+card.hue+",75%,84%)";
-  /* 翼 */
-  if(card.wings)for(const s of[-1,1]){ctx.fillStyle=dark;
-    for(let i=0;i<4;i++){ctx.beginPath();
-      ctx.ellipse(s*w*(0.20+i*0.045),-h*(0.10+i*0.035),w*0.16,h*0.035,s*(0.55+i*0.16),0,6.29);ctx.fill();}}
-  /* 尾 */
-  ctx.strokeStyle=body;ctx.lineCap="round";
-  for(let i=0;i<card.tails;i++){ctx.lineWidth=w*0.045;
-    ctx.beginPath();ctx.moveTo(w*0.17,h*0.05);
-    ctx.quadraticCurveTo(w*0.34,h*(0.02-i*0.05),w*(0.30+0.02*i),-h*(0.10+i*0.045));ctx.stroke();
-    ctx.fillStyle=light;ctx.beginPath();ctx.arc(w*(0.30+0.02*i),-h*(0.10+i*0.045),w*0.035,0,6.29);ctx.fill();}
-  /* 腿 */
-  ctx.fillStyle=dark;
-  for(const lx of[-0.13,-0.05,0.09,0.16]){rr(w*lx-w*0.022,h*0.10,w*0.045,h*0.11,w*0.02);ctx.fill();}
-  /* 身: 渐变+腹光 */
-  let g=ctx.createLinearGradient(0,-h*0.14,0,h*0.16);
-  g.addColorStop(0,light);g.addColorStop(0.45,body);g.addColorStop(1,dark);
-  ctx.fillStyle=g;ctx.beginPath();ctx.ellipse(0,0,w*0.215,h*0.125,0,0,6.29);ctx.fill();
-  ctx.fillStyle="rgba(255,255,255,.35)";ctx.beginPath();ctx.ellipse(-w*0.02,h*0.055,w*0.14,h*0.055,0,0,6.29);ctx.fill();
-  /* 纹样 */
-  ctx.save();ctx.beginPath();ctx.ellipse(0,0,w*0.215,h*0.125,0,0,6.29);ctx.clip();
-  ctx.fillStyle="hsla("+((card.hue+40)%360)+",60%,38%,.55)";ctx.strokeStyle=ctx.fillStyle;
-  if(card.pattern===0){for(let i=0;i<7;i++){ctx.beginPath();ctx.arc((r()-0.5)*w*0.34,(r()-0.5)*h*0.16,w*(0.02+r()*0.03),0,6.29);ctx.fill();}}
-  else if(card.pattern===1){ctx.lineWidth=w*0.018;for(let i=0;i<5;i++){ctx.beginPath();
-    ctx.moveTo(-w*0.16+i*w*0.08,-h*0.13);ctx.quadraticCurveTo(-w*0.13+i*w*0.08,0,-w*0.16+i*w*0.08,h*0.13);ctx.stroke();}}
-  else{for(let i=0;i<9;i++){const sx=(r()-0.5)*w*0.36,sy=(r()-0.5)*h*0.17;
-    ctx.beginPath();ctx.moveTo(sx,sy-w*0.025);ctx.lineTo(sx+w*0.02,sy+w*0.02);ctx.lineTo(sx-w*0.02,sy+w*0.02);ctx.closePath();ctx.fill();}}
-  ctx.restore();
-  /* 头 */
-  const hx=-w*0.20,hy=-h*0.10;
-  if(card.ears===0)for(const s of[-1,1]){ctx.fillStyle=dark;ctx.beginPath();
-    ctx.moveTo(hx+s*w*0.05,hy-h*0.07);ctx.lineTo(hx+s*w*0.085,hy-h*0.17);ctx.lineTo(hx+s*w*0.005,hy-h*0.10);ctx.closePath();ctx.fill();
-    ctx.fillStyle="#ffb7c9";ctx.beginPath();
-    ctx.moveTo(hx+s*w*0.045,hy-h*0.085);ctx.lineTo(hx+s*w*0.07,hy-h*0.145);ctx.lineTo(hx+s*w*0.02,hy-h*0.10);ctx.closePath();ctx.fill();}
-  else if(card.ears===1)for(const s of[-1,1]){ctx.fillStyle=dark;ctx.beginPath();
-    ctx.ellipse(hx+s*w*0.075,hy-h*0.02,w*0.03,h*0.075,s*0.5,0,6.29);ctx.fill();}
-  g=ctx.createRadialGradient(hx-w*0.03,hy-h*0.04,w*0.02,hx,hy,w*0.13);
-  g.addColorStop(0,light);g.addColorStop(1,body);
-  ctx.fillStyle=g;ctx.beginPath();ctx.arc(hx,hy,w*0.115,0,6.29);ctx.fill();
-  /* 角 */
-  ctx.fillStyle="#f5e6c4";
-  for(let i=0;i<card.horns;i++){const ax=hx-w*0.045+i*w*0.075;
-    ctx.beginPath();ctx.moveTo(ax,hy-h*0.085);
-    ctx.quadraticCurveTo(ax+w*0.01,hy-h*0.19,ax+w*0.045,hy-h*0.215);
-    ctx.quadraticCurveTo(ax+w*0.035,hy-h*0.13,ax+w*0.05,hy-h*0.08);ctx.closePath();ctx.fill();}
-  /* 脸 */
-  ctx.fillStyle="#1a2030";ctx.beginPath();ctx.arc(hx-w*0.045,hy-h*0.01,w*0.017,0,6.29);ctx.fill();
-  ctx.fillStyle="#fff";ctx.beginPath();ctx.arc(hx-w*0.052,hy-h*0.018,w*0.006,0,6.29);ctx.fill();
-  ctx.strokeStyle="rgba(26,32,48,.7)";ctx.lineWidth=1.6;ctx.beginPath();
-  ctx.arc(hx-w*0.075,hy+h*0.035,w*0.028,0.2,2.4);ctx.stroke();
-  ctx.fillStyle="rgba(255,150,170,.55)";ctx.beginPath();ctx.ellipse(hx-w*0.005,hy+h*0.035,w*0.028,h*0.018,0,0,6.29);ctx.fill();
+/* ---------- 每卡专属插画: 24种按典故造型/栖息地/标志物原创绘制 ---------- */
+const CULTURE={
+"九尾狐":["《山海经·南山经》","祥瑞","青丘九尾，音如婴儿，见则天下安宁"],
+"应龙":["《山海经·大荒东经》","司雨","有翼之龙，曾助大禹治水、画地成江"],
+"鲲鹏":["《庄子·逍遥游》","志向","北冥有鱼化而为鹏，扶摇直上九万里"],
+"麒麟":["《礼记·礼运》","仁德","仁兽不践生草，出现预示太平盛世"],
+"凤凰":["《山海经·南山经》","和美","五彩之鸟，饮食自然，自歌自舞"],
+"白泽":["《轩辕本纪》","通晓","能言语、达万物之情，晓天下鬼神"],
+"饕餮":["《山海经·北山经》","警戒贪欲","羊身人面虎齿，贪食无厌以为戒"],
+"毕方":["《山海经·西山经》","火兆","一足青羽赤纹，衔火而行兆火警"],
+"烛龙":["《山海经·大荒北经》","昼夜","人面蛇身，睁眼为昼、闭眼为夜"],
+"精卫":["《山海经·北山经》","坚韧","衔西山木石，以填东海，矢志不渝"],
+"玄武":["四象·北方","守护","龟蛇相盘，镇守北方，主水与长寿"],
+"朱雀":["四象·南方","光明","赤色神鸟，镇守南方，主火与夏"],
+"青龙":["四象·东方","生机","苍龙镇守东方，主木与春，生机勃发"],
+"白虎":["四象·西方","威严","白虎镇守西方，主金与秋，威震百兽"],
+"穷奇":["《山海经·西山经》","警戒是非","有翼之虎，抑善扬恶，世人当自省"],
+"梼杌":["《神异经》","警戒顽劣","人面虎足猪口牙，顽劣难驯以为戒"],
+"混沌":["《山海经·西山经》","浑然","无面目四翼六足，浑然一体未分明"],
+"重明鸟":["《拾遗记》","驱邪","双睛四瞳，鸣如凤，能搏逐猛兽恶物"],
+"当康":["《山海经·东山经》","丰年","状如猪而有牙，鸣自叫，见则大穰"],
+"狰":["《山海经·西山经》","勇猛","赤豹五尾一角，声如击石，勇不可当"],
+"蛊雕":["《山海经·南山经》","警戒水患","雕身有角，声如婴儿，出没于水泽"],
+"旋龟":["《山海经·南山经》","疗愈","鸟首蛇尾之龟，佩之不聋，可为底"],
+"鹿蜀":["《山海经·南山经》","宜子孙","马身虎纹赤尾，佩其皮毛宜子孙"],
+"狌狌":["《山海经·南山经》","通晓人事","状如猿白耳，能知往事，食之善走"]};
+const ART={
+"九尾狐":{f:"fox",hab:"forest",sky:["#2b1b4d","#7a2e5e","#e88ca0"],b:"#eab98a",d:"#b45f33",l:"#fff7e8",a:"#ff9eb5"},
+"应龙":{f:"dragon",hab:"rain",sky:["#0d2b4d","#17617d","#7fd4c1"],b:"#3fa7a0",d:"#14586b",l:"#bff3e2",a:"#ffd76e",wing:1},
+"鲲鹏":{f:"kunpeng",hab:"sea",sky:["#10265c","#2b6cb0","#bfe3ff"],b:"#4a7fc9",d:"#1d3f7a",l:"#eaf6ff",a:"#ffd76e"},
+"麒麟":{f:"qilin",hab:"cloud",sky:["#3d2b12","#8a5a1e","#f7d98b"],b:"#d9a441",d:"#7a4a16",l:"#fff0c2",a:"#ff7a45"},
+"凤凰":{f:"phoenix",hab:"cloud",sky:["#4d1030","#a4133c","#ffb35c"],b:"#e63950",d:"#7a1030",l:"#ffe3a3",a:"#ffd166"},
+"白泽":{f:"baize",hab:"snow",sky:["#20304d","#5b7fa6","#e8f2ff"],b:"#f4f1e6",d:"#9aa7b8",l:"#ffffff",a:"#5ec8d8"},
+"饕餮":{f:"taotie",hab:"mountain",sky:["#1c1410","#4d2b1a","#a66a35"],b:"#8a5a33",d:"#3d2415",l:"#e8c48a",a:"#d64545"},
+"毕方":{f:"bifang",hab:"flame",sky:["#2b0f1e","#7a1e2b","#ff9e57"],b:"#2ea8a0",d:"#14586b",l:"#c8f7ee",a:"#ff5d3a"},
+"烛龙":{f:"zhulong",hab:"night",sky:["#070b24","#1d2a5e","#6b4a9e"],b:"#c94f6d",d:"#5e1f3d",l:"#ffd9a0",a:"#ffe66d"},
+"精卫":{f:"jingwei",hab:"sea",sky:["#123a5e","#2b7a9e","#ffe0b5"],b:"#5b4a68",d:"#2b2135",l:"#f7ead7",a:"#ff7a59"},
+"玄武":{f:"xuanwu",hab:"sea",sky:["#0a2436","#14586b","#7fd4c1"],b:"#2e6b5e",d:"#12332e",l:"#c8ecd9",a:"#ffd76e"},
+"朱雀":{f:"zhuque",hab:"flame",sky:["#3d0a1e","#9e1b32","#ffb35c"],b:"#e63950",d:"#7a1030",l:"#ffe3a3",a:"#ffd166"},
+"青龙":{f:"dragon",hab:"cloud",sky:["#0d3328","#177a5e","#a8e6b8"],b:"#2ea86b",d:"#0f4d33",l:"#d9f7c2",a:"#ffd76e"},
+"白虎":{f:"tiger",hab:"snow",sky:["#26324d","#5b7fa6","#f2f6ff"],b:"#f4f1e6",d:"#3a4356",l:"#ffffff",a:"#7fd4ff"},
+"穷奇":{f:"qiongqi",hab:"mountain",sky:["#241433","#5e2b7a","#c98ae8"],b:"#c97b4a",d:"#5e3418",l:"#ffe0b5",a:"#ffd76e",wing:1},
+"梼杌":{f:"taowu",hab:"mountain",sky:["#1e2412","#4d5e1e","#b8c95e"],b:"#8a7a3a",d:"#3d3415",l:"#f0e6b5",a:"#ff8a5c"},
+"混沌":{f:"hundun",hab:"cloud",sky:["#2b2135","#5e4a7a","#d9c8f0"],b:"#e88ca0",d:"#8a3a5e",l:"#ffe3ec",a:"#ffd76e",wing:1},
+"重明鸟":{f:"chongming",hab:"forest",sky:["#12331e","#2b7a45","#ffe9a8"],b:"#e8a33d",d:"#7a4a16",l:"#fff3cf",a:"#e63950"},
+"当康":{f:"pig",hab:"forest",sky:["#2b3d12","#6b9e2b","#ffe9a8"],b:"#e8a0a8",d:"#8a4a55",l:"#ffe3e6",a:"#ffd76e"},
+"狰":{f:"zheng",hab:"mountain",sky:["#3d1410","#9e3a1e","#ffb35c"],b:"#d64533",d:"#6b1f14",l:"#ffd9b5",a:"#ffd76e"},
+"蛊雕":{f:"gudiao",hab:"sea",sky:["#102b3d","#1e5e7a","#a8d8e8"],b:"#5e7a8a",d:"#243d4d",l:"#e8f2f7",a:"#ffd76e"},
+"旋龟":{f:"xuangui",hab:"sea",sky:["#0d3328","#177a6b","#b5ecd9"],b:"#3a8a6b",d:"#174d3a",l:"#e0f7ea",a:"#ff9e57"},
+"鹿蜀":{f:"lushu",hab:"forest",sky:["#2b1e3d","#6b4a9e","#f0d9ff"],b:"#e8dcc2",d:"#7a5e33",l:"#fff7e8",a:"#e63950"},
+"狌狌":{f:"ape",hab:"bamboo",sky:["#12331e","#2b7a5e","#d9f7c2"],b:"#8a6b4a",d:"#3d2b18",l:"#f7ead7",a:"#ffd76e"}};
+function ell(x,y,rx,ry,rot,fill){ctx.fillStyle=fill;ctx.beginPath();ctx.ellipse(x,y,rx,ry,rot||0,0,6.29);ctx.fill();}
+function circ(x,y,r,fill){ell(x,y,r,r,0,fill);}
+function poly(pts,fill){ctx.fillStyle=fill;ctx.beginPath();pts.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));ctx.closePath();ctx.fill();}
+function strokePath(pts,color,lw){ctx.strokeStyle=color;ctx.lineWidth=lw;ctx.lineCap="round";ctx.lineJoin="round";ctx.beginPath();pts.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));ctx.stroke();}
+function grad(x0,y0,x1,y1,stops){const g=ctx.createLinearGradient(x0,y0,x1,y1);stops.forEach(s=>g.addColorStop(s[0],s[1]));return g;}
+function eye(x,y,s,iris,fierce){ell(x,y,s*1.25,s*0.82,fierce?-0.25:0,"#fff8ec");circ(x,y,s*0.62,iris||"#2b1a12");circ(x,y,s*0.34,"#120d0a");circ(x-s*0.22,y-s*0.24,s*0.18,"#fff");
+  ctx.strokeStyle="rgba(30,18,12,.85)";ctx.lineWidth=Math.max(1,s*0.22);ctx.beginPath();ctx.ellipse(x,y,s*1.25,s*0.82,fierce?-0.25:0,3.4,6.0);ctx.stroke();
+  if(fierce)strokePath([[x-s*1.5,y-s*1.25],[x+s*0.9,y-s*0.75]],"rgba(30,18,12,.8)",Math.max(1.2,s*0.3));}
+function wingFeathers(x,y,w,h,dir,c1,c2,n){for(let i=0;i<(n||5);i++){const t=i/((n||5)-1||1);
+  ctx.save();ctx.translate(x,y);ctx.rotate(dir*(-0.25-t*0.75));
+  ell(dir*w*(0.30+t*0.12),0,w*(0.34-t*0.08),h*(0.10-t*0.025),0,i%2?c2:c1);
+  ctx.strokeStyle="rgba(255,255,255,.35)";ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(dir*w*0.55,0);ctx.stroke();ctx.restore();}}
+function plume(x,y,w,h,dir,c1,c2,n,spread){for(let i=0;i<n;i++){const t=n===1?0.5:i/(n-1),ang=dir*(0.12+t*(spread||1.1));
+  const ex=x+Math.sin(ang)*w,ey=y-Math.cos(ang)*h*(0.72+0.38*Math.sin(t*Math.PI));
+  const mx=x+Math.sin(ang)*w*0.55,my=y-h*0.42,px=Math.cos(ang)*w*0.17,py=Math.sin(ang)*w*0.17;
+  ctx.fillStyle=i%2?c2:c1;ctx.beginPath();ctx.moveTo(x-px,y-py);
+  ctx.quadraticCurveTo(mx-px*1.25,my-py*1.25,ex,ey);
+  ctx.quadraticCurveTo(mx+px*1.25,my+py*1.25,x+px,y+py);ctx.closePath();ctx.fill();
+  ctx.strokeStyle="rgba(160,90,50,.35)";ctx.lineWidth=1.2;ctx.beginPath();
+  ctx.moveTo(x,y);ctx.quadraticCurveTo(mx,my,ex,ey);ctx.stroke();
+  }}
+function cloudPuff(x,y,w,color){ctx.globalAlpha=0.9;ell(x,y,w*0.32,w*0.10,0,color);ell(x-w*0.22,y+w*0.03,w*0.22,w*0.08,0,color);ell(x+w*0.24,y+w*0.03,w*0.24,w*0.085,0,color);ctx.globalAlpha=1;}
+function flameShape(x,y,w,h,c1,c2){poly([[x,y],[x-w*0.32,y-h*0.35],[x-w*0.10,y-h*0.55],[x+w*0.05,y-h],[x+w*0.18,y-h*0.52],[x+w*0.34,y-h*0.30]],c1);
+  poly([[x,y],[x-w*0.16,y-h*0.28],[x,y-h*0.62],[x+w*0.16,y-h*0.26]],c2);}
+function sceneBG(a,x,y,w,h,seed,now){
+  const r=rng(seed^0x77aa);
+  ctx.fillStyle=grad(x,y,x,y+h,[[0,a.sky[0]],[0.55,a.sky[1]],[1,a.sky[2]]]);ctx.fillRect(x,y,w,h);
+  /* 日月光晕 */
+  const mx=x+w*0.78,my=y+h*0.20;
+  const mg=ctx.createRadialGradient(mx,my,2,mx,my,w*0.34);
+  mg.addColorStop(0,"rgba(255,246,210,.95)");mg.addColorStop(0.28,"rgba(255,230,160,.38)");mg.addColorStop(1,"rgba(255,230,160,0)");
+  ctx.fillStyle=mg;ctx.fillRect(x,y,w,h);
+  circ(mx,my,w*0.065,a.hab==="night"?"#f4f0ff":"#fff3cf");
+  if(a.hab==="night"){circ(mx+w*0.03,my-h*0.02,w*0.055,a.sky[1]);
+    ctx.fillStyle="#fff";for(let i=0;i<46;i++){ctx.globalAlpha=0.35+r()*0.65;const sx=x+r()*w,sy=y+r()*h*0.6;ctx.fillRect(sx,sy,1.8,1.8);}ctx.globalAlpha=1;}
+  else{ctx.fillStyle="rgba(255,255,255,.75)";for(let i=0;i<22;i++){ctx.globalAlpha=0.15+r()*0.5;ctx.fillRect(x+r()*w,y+r()*h*0.45,1.5,1.5);}ctx.globalAlpha=1;}
+  /* 远山三层 */
+  for(let layer=0;layer<3;layer++){
+    ctx.fillStyle="rgba(10,16,28,"+(0.20+layer*0.16)+")";ctx.beginPath();ctx.moveTo(x,y+h);
+    const base=y+h*(0.58+layer*0.12);
+    for(let i=0;i<=7;i++)ctx.lineTo(x+w*i/7,base-Math.abs(Math.sin(i*1.9+layer*2+seed%5))*h*(0.26-layer*0.05));
+    ctx.lineTo(x+w,y+h);ctx.closePath();ctx.fill();}
+  if(a.hab==="sea"||a.hab==="rain"){
+    for(let row=0;row<4;row++){ctx.strokeStyle="rgba(255,255,255,"+(0.20+row*0.10)+")";ctx.lineWidth=2;
+      ctx.beginPath();for(let i=0;i<=24;i++){const px=x+w*i/24,py=y+h*(0.80+row*0.055)+Math.sin(i*1.4+row+now/700)*3;
+        i?ctx.lineTo(px,py):ctx.moveTo(px,py);}ctx.stroke();}
+    if(a.hab==="rain"){ctx.strokeStyle="rgba(200,235,255,.55)";ctx.lineWidth=1.4;
+      for(let i=0;i<26;i++){const px=x+r()*w,py=y+r()*h*0.75;strokePath([[px,py],[px-w*0.02,py+h*0.07]],"rgba(200,235,255,.5)",1.4);}}}
+  if(a.hab==="forest"||a.hab==="bamboo"){
+    for(let i=0;i<7;i++){const bx=x+w*(0.04+i*0.155),bw=w*0.022;
+      ctx.fillStyle="rgba(12,40,26,.75)";ctx.fillRect(bx,y+h*0.18,bw,h*0.82);
+      ctx.strokeStyle="rgba(190,240,190,.5)";ctx.lineWidth=1;
+      for(let j=0;j<5;j++){ctx.beginPath();ctx.moveTo(bx,y+h*(0.3+j*0.14));ctx.lineTo(bx+bw,y+h*(0.3+j*0.14));ctx.stroke();}
+      ell(bx+bw/2,y+h*0.16,w*0.045,h*0.028,-0.5,"rgba(20,70,40,.65)");
+      ell(bx+bw/2,y+h*0.22,w*0.04,h*0.024,0.5,"rgba(20,70,40,.55)");}}
+  if(a.hab==="flame")for(let i=0;i<5;i++)flameShape(x+w*(0.10+i*0.20),y+h*0.99,w*0.13,h*(0.20+((i*37)%10)/55),"rgba(255,93,58,.55)","rgba(255,209,102,.65)");
+  if(a.hab==="snow"){ctx.fillStyle="#fff";for(let i=0;i<36;i++){ctx.globalAlpha=0.4+r()*0.6;circ(x+r()*w,y+r()*h,1+r()*2.2,"#fff");}ctx.globalAlpha=1;
+    ell(x+w*0.5,y+h*1.02,w*0.62,h*0.16,0,"rgba(255,255,255,.85)");}
+  if(a.hab==="cloud"||a.hab==="rain"||a.hab==="night"){
+    cloudPuff(x+w*0.18,y+h*0.84,w*0.42,"rgba(255,255,255,.78)");
+    cloudPuff(x+w*0.82,y+h*0.90,w*0.46,"rgba(255,255,255,.68)");
+    cloudPuff(x+w*0.50,y+h*0.96,w*0.55,"rgba(255,255,255,.55)");}
+  /* 地面雾+投影 */
+  ell(x+w*0.5,y+h*0.92,w*0.34,h*0.045,0,"rgba(0,0,0,.30)");
+  ctx.fillStyle="rgba(255,255,255,.14)";
+  ell(x+w*0.30,y+h*0.86,w*0.30,h*0.035,0,"rgba(255,255,255,.13)");
+  ell(x+w*0.72,y+h*0.90,w*0.28,h*0.03,0,"rgba(255,255,255,.11)");
+}
+function legsQuad(cx,cy,w,h,a,hoof){for(const lx of[-0.20,-0.10,0.13,0.22]){
+  ctx.fillStyle=a.d;rr(cx+w*lx-w*0.028,cy+h*0.10,w*0.056,h*0.19,w*0.025);ctx.fill();
+  ell(cx+w*lx,cy+h*0.295,w*0.042,h*0.028,0,hoof?"#3a2b1a":a.l);}}
+function bodyPattern(cx,cy,w,h,a,kind,seed){const r=rng(seed^0x33cc);
+  ctx.save();ctx.beginPath();ctx.ellipse(cx,cy,w*0.29,h*0.235,0,0,6.29);ctx.clip();
+  if(kind==="stripes"){ctx.strokeStyle=a.d;ctx.lineWidth=w*0.028;ctx.globalAlpha=0.75;
+    for(let i=0;i<7;i++){ctx.beginPath();ctx.moveTo(cx-w*0.24+i*w*0.08,cy-h*0.20);
+      ctx.quadraticCurveTo(cx-w*0.19+i*w*0.08,cy,cx-w*0.24+i*w*0.08,cy+h*0.20);ctx.stroke();}ctx.globalAlpha=1;}
+  else if(kind==="spots"){ctx.fillStyle=a.d;ctx.globalAlpha=0.55;
+    for(let i=0;i<16;i++)ell(cx+(r()-0.5)*w*0.5,cy+(r()-0.5)*h*0.3,w*(0.02+r()*0.03),h*(0.025+r()*0.03),r()*3,a.d);ctx.globalAlpha=1;}
+  else if(kind==="scales"){ctx.strokeStyle="rgba(255,255,255,.45)";ctx.lineWidth=1.4;
+    for(let row=0;row<5;row++)for(let i=0;i<9;i++){ctx.beginPath();
+      ctx.arc(cx-w*0.26+i*w*0.065+(row%2)*w*0.03,cy-h*0.14+row*h*0.07,w*0.038,0.15,2.99);ctx.stroke();}}
+  else if(kind==="flame"){for(let i=0;i<7;i++)flameShape(cx-w*0.22+i*w*0.075,cy+h*0.10,w*0.07,h*0.16,"rgba(255,122,69,.65)","rgba(255,209,102,.8)");}
+  ctx.restore();}
+function quadHead(hx,hy,w,h,a,kind,seed){
+  const g=grad(hx,hy-h*0.18,hx,hy+h*0.18,[[0,a.l],[0.5,a.b],[1,a.d]]);
+  if(kind==="fox"||kind==="deer"||kind==="horse"){
+    for(const s of[-1,1]){poly([[hx+s*w*0.055,hy-h*0.10],[hx+s*w*0.10,hy-h*0.30],[hx+s*w*0.005,hy-h*0.16]],a.d);
+      poly([[hx+s*w*0.05,hy-h*0.13],[hx+s*w*0.08,hy-h*0.24],[hx+s*w*0.02,hy-h*0.16]],"#ffb7c9");}}
+  else if(kind!=="pig"){for(const s of[-1,1]){circ(hx+s*w*0.10,hy-h*0.13,w*0.045,a.d);circ(hx+s*w*0.10,hy-h*0.13,w*0.024,"#ffb7c9");}}
+  ell(hx,hy,w*0.135,h*0.165,0,g);
+  if(kind==="fox"){poly([[hx-w*0.10,hy+h*0.02],[hx-w*0.24,hy+h*0.10],[hx-w*0.04,hy+h*0.16]],a.l);circ(hx-w*0.225,hy+h*0.095,w*0.02,"#2b1a12");}
+  else if(kind==="horse"||kind==="deer"){ell(hx-w*0.13,hy+h*0.07,w*0.11,h*0.085,0.35,a.l);
+    circ(hx-w*0.21,hy+h*0.11,w*0.018,"#2b1a12");circ(hx-w*0.17,hy+h*0.14,w*0.014,"#2b1a12");}
+  else if(kind==="pig"){for(const s of[-1,1])poly([[hx+s*w*0.09,hy-h*0.12],[hx+s*w*0.16,hy-h*0.26],[hx+s*w*0.02,hy-h*0.17]],a.d);
+    ell(hx-w*0.10,hy+h*0.05,w*0.075,h*0.07,0,"#f7c2c9");
+    circ(hx-w*0.125,hy+h*0.05,w*0.014,"#8a4a55");circ(hx-w*0.075,hy+h*0.05,w*0.014,"#8a4a55");
+    poly([[hx-w*0.14,hy+h*0.13],[hx-w*0.20,hy+h*0.02],[hx-w*0.08,hy+h*0.10]],"#fff8ec");}
+  else{ell(hx-w*0.07,hy+h*0.08,w*0.085,h*0.075,0,a.l);
+    poly([[hx-w*0.14,hy+h*0.03],[hx-w*0.10,hy+h*0.03],[hx-w*0.12,hy+h*0.09]],"#2b1a12");
+    if(kind==="tiger"||kind==="leopard"){ctx.strokeStyle=a.d;ctx.lineWidth=w*0.014;
+      for(let i=-1;i<=1;i++)strokePath([[hx+i*w*0.045,hy-h*0.16],[hx+i*w*0.04,hy-h*0.08]],a.d,w*0.014);}}
+  eye(hx-w*0.045,hy-h*0.035,w*0.026,"#3a2410",kind==="tiger"||kind==="leopard");
+  ell(hx+w*0.045,hy+h*0.07,w*0.035,h*0.025,0,"rgba(255,150,170,.5)");
+}
+function drawQuad(card,a,cx,cy,w,h,opts){
+  const o=opts||{};
+  if(o.tails)plume(cx+w*0.26,cy+h*0.02,w*0.30,h*0.52,1,a.b,a.l,o.tails,o.spread||1.15);
+  else if(o.tail)strokePath([[cx+w*0.28,cy],[cx+w*0.42,cy-h*0.16],[cx+w*0.38,cy-h*0.34]],o.tailColor||a.d,w*0.045),
+    circ(cx+w*0.38,cy-h*0.35,w*0.045,o.tailColor||a.d);
+  if(a.wing||o.wing)wingFeathers(cx+w*0.02,cy-h*0.10,w*0.62,h*0.55,1,a.d,a.b,5);
+  legsQuad(cx,cy,w,h,a,o.hoof);
+  const g=grad(cx,cy-h*0.22,cx,cy+h*0.22,[[0,a.l],[0.45,a.b],[1,a.d]]);
+  ell(cx,cy,w*0.29,h*0.235,0,g);
+  ell(cx-w*0.03,cy+h*0.09,w*0.20,h*0.095,0,"rgba(255,255,255,.38)");
+  bodyPattern(cx,cy,w,h,a,o.pattern,card.seed);
+  /* 背毛/鬃 */
+  ctx.strokeStyle=a.d;ctx.lineWidth=w*0.016;ctx.globalAlpha=0.32;
+  for(let i=0;i<9;i++){const px=cx-w*0.24+i*w*0.06;
+    ctx.beginPath();ctx.moveTo(px,cy-h*0.17+Math.abs(i-4)*h*0.012);
+    ctx.lineTo(px+w*0.025,cy-h*0.25+Math.abs(i-4)*h*0.012);ctx.stroke();}
+  ctx.globalAlpha=1;
+  if(o.mane)for(let i=0;i<7;i++)flameShape(cx-w*0.30+i*w*0.035,cy-h*0.10,w*0.075,h*0.24,"rgba(255,122,69,.75)","rgba(255,209,102,.9)");
+  quadHead(cx-w*0.29,cy-h*0.14,w,h,a,o.head||"tiger",card.seed);
+  if(o.antlers)for(const s of[-1,1]){const ax=cx-w*0.31+s*w*0.05,ay=cy-h*0.30;
+    strokePath([[ax,ay],[ax+s*w*0.05,ay-h*0.20],[ax+s*w*0.10,ay-h*0.34]],"#8a6b3a",w*0.022);
+    strokePath([[ax+s*w*0.04,ay-h*0.15],[ax+s*w*0.12,ay-h*0.22]],"#8a6b3a",w*0.016);
+    strokePath([[ax+s*w*0.07,ay-h*0.26],[ax+s*w*0.15,ay-h*0.30]],"#8a6b3a",w*0.014);}
+  if(o.horn){poly([[cx-w*0.34,cy-h*0.28],[cx-w*0.28,cy-h*0.52],[cx-w*0.22,cy-h*0.27]],"#f5e6c4");
+    ctx.strokeStyle="rgba(138,107,58,.7)";ctx.lineWidth=1.4;
+    for(let i=0;i<3;i++){ctx.beginPath();ctx.moveTo(cx-w*0.325+i*w*0.012,cy-h*(0.34+i*0.06));ctx.lineTo(cx-w*0.245-i*w*0.008,cy-h*(0.34+i*0.06));ctx.stroke();}}
+  if(o.beard)for(let i=0;i<5;i++)strokePath([[cx-w*0.38+i*w*0.03,cy+h*0.02],[cx-w*0.40+i*w*0.035,cy+h*0.20]],a.l,w*0.02);
+}
+function drawBird(card,a,cx,cy,w,h,opts){
+  const o=opts||{};
+  plume(cx+w*0.20,cy+h*0.08,w*0.34,h*0.62,1,a.d,a.a,o.tailN||7,o.spread||1.25);
+  wingFeathers(cx+w*0.03,cy-h*0.06,w*0.58,h*0.52,1,a.d,a.b,6);
+  if(o.oneLeg){strokePath([[cx-w*0.02,cy+h*0.18],[cx-w*0.02,cy+h*0.42]],a.a,w*0.028);
+    strokePath([[cx-w*0.02,cy+h*0.42],[cx-w*0.09,cy+h*0.47]],a.a,w*0.018);
+    strokePath([[cx-w*0.02,cy+h*0.42],[cx+w*0.05,cy+h*0.47]],a.a,w*0.018);}
+  else for(const lx of[-0.06,0.07]){strokePath([[cx+w*lx,cy+h*0.18],[cx+w*lx,cy+h*0.36]],"#8a6b3a",w*0.02);
+    strokePath([[cx+w*lx,cy+h*0.36],[cx+w*lx-w*0.05,cy+h*0.40]],"#8a6b3a",w*0.014);
+    strokePath([[cx+w*lx,cy+h*0.36],[cx+w*lx+w*0.05,cy+h*0.40]],"#8a6b3a",w*0.014);}
+  const g=grad(cx,cy-h*0.24,cx,cy+h*0.24,[[0,a.l],[0.45,a.b],[1,a.d]]);
+  ctx.save();ctx.translate(cx,cy);ctx.rotate(-0.28);ell(0,0,w*0.26,h*0.24,0,g);
+  ell(-w*0.04,h*0.08,w*0.17,h*0.09,0,"rgba(255,255,255,.42)");ctx.restore();
+  /* 翼面羽纹 */
+  for(let i=0;i<4;i++)ell(cx+w*(0.02+i*0.05),cy-h*(0.02+i*0.035),w*0.15,h*0.045,-0.55-i*0.12,i%2?a.d:a.b);
+  const hx=cx-w*0.27,hy=cy-h*0.24;
+  strokePath([[cx-w*0.16,cy-h*0.10],[hx+w*0.05,hy+h*0.10]],a.b,w*0.11);
+  circ(hx,hy,w*0.105,g);
+  poly([[hx-w*0.08,hy-h*0.02],[hx-w*0.24,hy+h*0.03],[hx-w*0.07,hy+h*0.07]],o.beak||"#f2a541");
+  if(o.crest)for(let i=0;i<5;i++){const ang=-0.4-i*0.28;
+    strokePath([[hx,hy-h*0.08],[hx+Math.sin(ang)*w*0.16,hy-h*0.08-Math.cos(ang)*h*0.24]],a.a,w*0.022);
+    circ(hx+Math.sin(ang)*w*0.16,hy-h*0.08-Math.cos(ang)*h*0.24,w*0.028,a.a);}
+  if(o.horn)poly([[hx-w*0.02,hy-h*0.09],[hx+w*0.03,hy-h*0.30],[hx+w*0.07,hy-h*0.08]],"#f5e6c4");
+  eye(hx-w*0.03,hy-h*0.025,w*0.024,"#2b1a12",o.fierce);
+  if(o.doubleEye){eye(hx+w*0.055,hy-h*0.025,w*0.020,"#7a1030",false);}
+  if(o.stone){ell(hx-w*0.20,hy+h*0.10,w*0.045,h*0.04,0.4,"#9aa7b8");ell(hx-w*0.21,hy+h*0.085,w*0.02,h*0.018,0,"#d8e2ec");}
+  if(o.flame)flameShape(cx+w*0.30,cy+h*0.30,w*0.16,h*0.30,"rgba(255,93,58,.8)","rgba(255,209,102,.95)");
+}
+function dragonHead(hx,hy,w,h,a,human){
+  for(const s of[-1,1]){strokePath([[hx+s*w*0.04,hy-h*0.10],[hx+s*w*0.12,hy-h*0.26],[hx+s*w*0.18,hy-h*0.24]],"#f5e6c4",w*0.026);
+    strokePath([[hx+s*w*0.09,hy-h*0.19],[hx+s*w*0.16,hy-h*0.16]],"#f5e6c4",w*0.018);}
+  for(let i=0;i<6;i++)flameShape(hx+w*0.02+i*w*0.028,hy-h*0.06,w*0.06,h*0.17,"rgba(255,170,60,.75)","rgba(255,230,150,.9)");
+  ell(hx,hy,w*0.14,h*0.16,0,grad(hx,hy-h*0.16,hx,hy+h*0.16,[[0,a.l],[0.5,a.b],[1,a.d]]));
+  ell(hx-w*0.13,hy+h*0.05,w*0.11,h*0.075,0.15,a.l);
+  circ(hx-w*0.21,hy+h*0.02,w*0.02,a.d);circ(hx-w*0.19,hy+h*0.08,w*0.016,a.d);
+  for(let i=0;i<4;i++)poly([[hx-w*0.19+i*w*0.05,hy+h*0.115],[hx-w*0.165+i*w*0.05,hy+h*0.115],[hx-w*0.178+i*w*0.05,hy+h*0.17]],"#fff8ec");
+  strokePath([[hx-w*0.20,hy+h*0.03],[hx-w*0.34,hy-h*0.03],[hx-w*0.40,hy+h*0.06]],a.l,w*0.016);
+  strokePath([[hx-w*0.18,hy+h*0.10],[hx-w*0.32,hy+h*0.16],[hx-w*0.38,hy+h*0.10]],a.l,w*0.014);
+  eye(hx-w*0.04,hy-h*0.05,w*0.028,"#7a2b12",true);
+  if(human){eye(hx+w*0.06,hy-h*0.05,w*0.024,"#2b1a12",false);
+    ctx.strokeStyle="rgba(90,40,30,.8)";ctx.lineWidth=2;ctx.beginPath();ctx.arc(hx-w*0.08,hy+h*0.10,w*0.045,0.3,2.5);ctx.stroke();}
+}
+function drawDragon(card,a,cx,cy,w,h,opts){
+  const o=opts||{};
+  if(a.wing||o.wing)wingFeathers(cx+w*0.05,cy-h*0.22,w*0.66,h*0.55,1,a.d,a.b,6);
+  const pts=[[cx+w*0.38,cy+h*0.30],[cx+w*0.30,cy-h*0.02],[cx+w*0.05,cy+h*0.18],[cx-w*0.08,cy-h*0.14],[cx-w*0.28,cy-h*0.22]];
+  ctx.lineCap="round";ctx.lineJoin="round";
+  ctx.strokeStyle=a.d;ctx.lineWidth=w*0.17;ctx.beginPath();
+  ctx.moveTo(pts[0][0],pts[0][1]);ctx.bezierCurveTo(pts[1][0],pts[1][1],pts[2][0],pts[2][1],pts[3][0],pts[3][1]);
+  ctx.quadraticCurveTo(cx-w*0.18,cy-h*0.26,pts[4][0],pts[4][1]);ctx.stroke();
+  ctx.strokeStyle=a.b;ctx.lineWidth=w*0.135;ctx.beginPath();
+  ctx.moveTo(pts[0][0],pts[0][1]);ctx.bezierCurveTo(pts[1][0],pts[1][1],pts[2][0],pts[2][1],pts[3][0],pts[3][1]);
+  ctx.quadraticCurveTo(cx-w*0.18,cy-h*0.26,pts[4][0],pts[4][1]);ctx.stroke();
+  /* 腹鳞+背鳍 */
+  for(let i=0;i<9;i++){const t=i/8,px=cx+w*(0.36-t*0.62),py=cy+h*(0.27-t*0.48)+Math.sin(t*9)*h*0.07;
+    ctx.strokeStyle="rgba(255,255,255,.55)";ctx.lineWidth=1.6;ctx.beginPath();ctx.arc(px,py,w*0.055,0.4,2.7);ctx.stroke();
+    poly([[px,py-h*0.07],[px+w*0.035,py-h*0.16],[px+w*0.06,py-h*0.05]],a.a);}
+  plume(cx+w*0.38,cy+h*0.30,w*0.16,h*0.30,1,a.d,a.a,5,0.9);
+  if(!o.noLegs)for(const lx of[-0.12,0.20]){strokePath([[cx+w*lx,cy+h*0.14],[cx+w*lx-w*0.03,cy+h*0.34]],a.d,w*0.055);
+    for(let i=0;i<3;i++)strokePath([[cx+w*lx-w*0.03,cy+h*0.34],[cx+w*lx-w*0.09+i*w*0.045,cy+h*0.40]],"#f5e6c4",w*0.016);}
+  dragonHead(cx-w*0.34,cy-h*0.26,w,h,a,o.human);
+  if(o.candle){flameShape(cx-w*0.34,cy-h*0.52,w*0.14,h*0.30,"rgba(255,150,50,.95)","rgba(255,240,180,1)");
+    circ(cx+w*0.30,cy-h*0.34,w*0.055,"#ffe66d");circ(cx-w*0.02,cy+h*0.34,w*0.04,"#c8d8ff");}
+  if(o.rain)for(let i=0;i<4;i++)ell(cx-w*0.30+i*w*0.20,cy+h*0.44,w*0.035,h*0.05,0,"rgba(160,225,255,.9)");
+}
+function drawTurtle(card,a,cx,cy,w,h,opts){
+  const o=opts||{};
+  if(o.snake){strokePath([[cx+w*0.28,cy+h*0.05],[cx+w*0.42,cy-h*0.08],[cx+w*0.40,cy-h*0.24],[cx+w*0.30,cy-h*0.34]],a.d,w*0.07);
+    ell(cx+w*0.28,cy-h*0.36,w*0.075,h*0.065,-0.5,a.b);eye(cx+w*0.25,cy-h*0.38,w*0.02,"#7a2b12",true);
+    strokePath([[cx+w*0.21,cy-h*0.40],[cx+w*0.14,cy-h*0.46]],"#e63950",w*0.014);}
+  if(o.snakeTail)strokePath([[cx+w*0.30,cy+h*0.12],[cx+w*0.46,cy+h*0.02],[cx+w*0.42,cy-h*0.16]],a.d,w*0.045);
+  legsQuad(cx,cy+h*0.10,w,h,a,false);
+  ell(cx,cy,w*0.34,h*0.27,0,grad(cx,cy-h*0.28,cx,cy+h*0.28,[[0,a.l],[0.4,a.b],[1,a.d]]));
+  ell(cx,cy-h*0.03,w*0.27,h*0.20,0,a.b);
+  ctx.strokeStyle="rgba(255,255,255,.5)";ctx.lineWidth=1.6;
+  for(let row=0;row<3;row++)for(let i=0;i<5;i++){const px=cx-w*0.20+i*w*0.10,py=cy-h*0.13+row*h*0.11;
+    ctx.beginPath();for(let k=0;k<6;k++){const ang=k*Math.PI/3;
+      const vx=px+Math.cos(ang)*w*0.045,vy=py+Math.sin(ang)*h*0.05;k?ctx.lineTo(vx,vy):ctx.moveTo(vx,vy);}
+    ctx.closePath();ctx.stroke();}
+  ell(cx-w*0.08,cy-h*0.16,w*0.16,h*0.06,-0.4,"rgba(255,255,255,.35)");
+  const hx=cx-w*0.38,hy=cy-h*0.08;
+  strokePath([[cx-w*0.28,cy],[hx+w*0.06,hy+h*0.05]],a.b,w*0.09);
+  if(o.birdHead){circ(hx,hy,w*0.09,a.l);poly([[hx-w*0.07,hy],[hx-w*0.20,hy+h*0.04],[hx-w*0.06,hy+h*0.06]],"#f2a541");
+    eye(hx-w*0.02,hy-h*0.02,w*0.022,"#2b1a12",false);
+    for(let i=0;i<3;i++)strokePath([[hx,hy-h*0.07],[hx+w*0.05+i*w*0.03,hy-h*0.20]],a.a,w*0.018);}
+  else{ell(hx,hy,w*0.10,h*0.09,0,a.b);eye(hx-w*0.03,hy-h*0.02,w*0.024,"#12332e",false);
+    ctx.strokeStyle="rgba(18,51,46,.8)";ctx.lineWidth=2;ctx.beginPath();ctx.arc(hx-w*0.05,hy+h*0.04,w*0.04,0.3,2.4);ctx.stroke();}
+}
+function drawFront(card,a,cx,cy,w,h,kind){
+  if(kind==="hundun"){
+    wingFeathers(cx-w*0.18,cy-h*0.12,w*0.55,h*0.5,-1,a.d,a.b,4);
+    wingFeathers(cx+w*0.18,cy-h*0.12,w*0.55,h*0.5,1,a.d,a.b,4);
+    for(let i=0;i<6;i++){const lx=cx-w*0.24+i*w*0.096;
+      strokePath([[lx,cy+h*0.20],[lx+(i%2?w*0.03:-w*0.03),cy+h*0.40]],a.d,w*0.045);
+      ell(lx+(i%2?w*0.03:-w*0.03),cy+h*0.41,w*0.035,h*0.025,0,a.l);}
+    ell(cx,cy,w*0.34,h*0.30,0,grad(cx,cy-h*0.3,cx,cy+h*0.3,[[0,a.l],[0.5,a.b],[1,a.d]]));
+    ctx.strokeStyle="rgba(255,255,255,.55)";ctx.lineWidth=2;
+    for(let i=0;i<4;i++){ctx.beginPath();ctx.arc(cx,cy,w*(0.10+i*0.055),i*0.7,i*0.7+4.2);ctx.stroke();}
+    ell(cx-w*0.10,cy-h*0.16,w*0.15,h*0.06,-0.5,"rgba(255,255,255,.45)");
+    return;}
+  /* 饕餮正面兽面 */
+  for(const s of[-1,1]){strokePath([[cx+s*w*0.16,cy-h*0.24],[cx+s*w*0.34,cy-h*0.42],[cx+s*w*0.42,cy-h*0.24]],"#f5e6c4",w*0.055);
+    wingFeathers(cx+s*w*0.24,cy+h*0.02,w*0.42,h*0.42,s,a.d,a.b,4);
+    strokePath([[cx+s*w*0.18,cy+h*0.22],[cx+s*w*0.24,cy+h*0.42]],a.d,w*0.07);
+    for(let i=0;i<3;i++)poly([[cx+s*w*0.24+(i-1)*w*0.04,cy+h*0.42],[cx+s*w*0.24+(i-1)*w*0.04+w*0.02,cy+h*0.42],[cx+s*w*0.24+(i-1)*w*0.04,cy+h*0.48]],"#fff8ec");}
+  ell(cx,cy,w*0.32,h*0.34,0,grad(cx,cy-h*0.34,cx,cy+h*0.34,[[0,a.l],[0.45,a.b],[1,a.d]]));
+  bodyPattern(cx,cy+h*0.08,w,h,a,"spots",card.seed);
+  for(let i=0;i<9;i++)flameShape(cx-w*0.26+i*w*0.065,cy-h*0.24,w*0.07,h*0.18,"rgba(214,69,69,.7)","rgba(255,209,102,.85)");
+  eye(cx-w*0.14,cy-h*0.08,w*0.045,"#7a1030",true);eye(cx+w*0.14,cy-h*0.08,w*0.045,"#7a1030",true);
+  ell(cx,cy+h*0.06,w*0.09,h*0.07,0,a.d);circ(cx-w*0.035,cy+h*0.05,w*0.02,"#1c1410");circ(cx+w*0.035,cy+h*0.05,w*0.02,"#1c1410");
+  ctx.fillStyle="#3d1410";ctx.beginPath();ctx.ellipse(cx,cy+h*0.20,w*0.20,h*0.10,0,0,Math.PI);ctx.fill();
+  for(let i=0;i<6;i++)poly([[cx-w*0.17+i*w*0.068,cy+h*0.20],[cx-w*0.135+i*w*0.068,cy+h*0.20],[cx-w*0.152+i*w*0.068,cy+h*0.30]],"#fff8ec");
+  for(const s of[-1,1])poly([[cx+s*w*0.19,cy+h*0.28],[cx+s*w*0.15,cy+h*0.28],[cx+s*w*0.18,cy+h*0.14]],"#fff8ec");
+}
+function drawApe(card,a,cx,cy,w,h){
+  plume(cx+w*0.20,cy+h*0.28,w*0.20,h*0.42,1,a.d,a.l,3,0.8);
+  for(const s of[-1,1]){strokePath([[cx+s*w*0.16,cy-h*0.02],[cx+s*w*0.34,cy+h*0.18],[cx+s*w*0.30,cy+h*0.38]],a.d,w*0.085);
+    circ(cx+s*w*0.30,cy+h*0.40,w*0.05,a.l);
+    strokePath([[cx+s*w*0.10,cy+h*0.28],[cx+s*w*0.18,cy+h*0.46]],a.d,w*0.09);
+    ell(cx+s*w*0.20,cy+h*0.48,w*0.07,h*0.035,0,a.l);}
+  ell(cx,cy+h*0.08,w*0.24,h*0.30,0,grad(cx,cy-h*0.2,cx,cy+h*0.4,[[0,a.l],[0.5,a.b],[1,a.d]]));
+  ell(cx,cy+h*0.14,w*0.15,h*0.20,0,"rgba(255,247,232,.75)");
+  const hx=cx,hy=cy-h*0.30;
+  for(const s of[-1,1]){circ(hx+s*w*0.16,hy,w*0.065,"#fff8ec");circ(hx+s*w*0.16,hy,w*0.034,"#ffb7c9");}
+  circ(hx,hy,w*0.165,grad(hx,hy-h*0.16,hx,hy+h*0.16,[[0,a.l],[1,a.b]]));
+  ell(hx,hy+h*0.05,w*0.11,h*0.10,0,"#f7ead7");
+  eye(hx-w*0.055,hy-h*0.03,w*0.026,"#3a2410",false);eye(hx+w*0.055,hy-h*0.03,w*0.026,"#3a2410",false);
+  circ(hx-w*0.02,hy+h*0.045,w*0.014,"#8a5a4a");circ(hx+w*0.02,hy+h*0.045,w*0.014,"#8a5a4a");
+  ctx.strokeStyle="rgba(90,50,35,.85)";ctx.lineWidth=2;ctx.beginPath();ctx.arc(hx,hy+h*0.07,w*0.05,0.35,2.8);ctx.stroke();
+  ell(hx-w*0.10,hy+h*0.05,w*0.035,h*0.025,0,"rgba(255,150,170,.55)");
+  ell(hx+w*0.10,hy+h*0.05,w*0.035,h*0.025,0,"rgba(255,150,170,.55)");
+  /* 竹枝 */
+  strokePath([[cx+w*0.30,cy+h*0.38],[cx+w*0.40,cy-h*0.10]],"#2b7a45",w*0.028);
+  for(let i=0;i<5;i++)ell(cx+w*(0.37+i*0.02),cy-h*(0.02+i*0.07),w*0.07,h*0.025,-0.6+i*0.25,"#3fae6b");
+}
+function drawKunpeng(card,a,cx,cy,w,h,now){
+  /* 海中鲲尾 + 展翅鹏身, 化而为鸟 */
+  for(let i=0;i<3;i++){ctx.strokeStyle="rgba(255,255,255,.65)";ctx.lineWidth=2.5;ctx.beginPath();
+    for(let j=0;j<=20;j++){const px=cx-w*0.46+w*0.92*j/20,py=cy+h*(0.34+i*0.07)+Math.sin(j*1.5+i+now/600)*3;
+      j?ctx.lineTo(px,py):ctx.moveTo(px,py);}ctx.stroke();}
+  poly([[cx+w*0.16,cy+h*0.30],[cx+w*0.42,cy+h*0.06],[cx+w*0.34,cy+h*0.34],[cx+w*0.46,cy+h*0.42]],a.d);
+  wingFeathers(cx-w*0.02,cy-h*0.16,w*0.78,h*0.62,-1,a.d,a.b,7);
+  wingFeathers(cx+w*0.02,cy-h*0.16,w*0.78,h*0.62,1,a.d,a.b,7);
+  ell(cx,cy,w*0.24,h*0.30,0,grad(cx,cy-h*0.3,cx,cy+h*0.3,[[0,a.l],[0.5,a.b],[1,a.d]]));
+  ctx.strokeStyle="rgba(255,255,255,.5)";ctx.lineWidth=1.5;
+  for(let row=0;row<5;row++)for(let i=0;i<5;i++){ctx.beginPath();
+    ctx.arc(cx-w*0.14+i*w*0.07,cy-h*0.12+row*h*0.09,w*0.04,0.15,2.99);ctx.stroke();}
+  const hx=cx,hy=cy-h*0.36;circ(hx,hy,w*0.115,a.l);
+  poly([[hx-w*0.06,hy+h*0.02],[hx,hy+h*0.16],[hx+w*0.06,hy+h*0.02]],"#f2a541");
+  eye(hx-w*0.045,hy-h*0.02,w*0.026,"#1d3f7a",true);eye(hx+w*0.045,hy-h*0.02,w*0.026,"#1d3f7a",true);
+  for(let i=0;i<5;i++){const ang=-0.7+i*0.35;
+    strokePath([[hx,hy-h*0.09],[hx+Math.sin(ang)*w*0.18,hy-h*0.09-Math.cos(ang)*h*0.22]],a.a,w*0.024);
+    circ(hx+Math.sin(ang)*w*0.18,hy-h*0.09-Math.cos(ang)*h*0.22,w*0.03,a.a);}
+  cloudPuff(cx-w*0.32,cy+h*0.22,w*0.36,"rgba(255,255,255,.85)");
+  cloudPuff(cx+w*0.32,cy+h*0.26,w*0.38,"rgba(255,255,255,.8)");
+}
+function drawSpeciesArt(card,x,y,w,h,now){
+  const a=ART[card.name]||ART["麒麟"];
+  ctx.save();rr(x,y,w,h,12);ctx.clip();
+  sceneBG(a,x,y,w,h,card.seed,now);
+  const bob=Math.sin(now/650+(card.seed%10))*h*0.012;
+  const cx=x+w*0.50,cy=y+h*0.55+bob,U=w*0.84,V=h*1.04;
+  /* 光环 */
+  const hg=ctx.createRadialGradient(cx,cy,4,cx,cy,w*0.46);
+  hg.addColorStop(0,"rgba(255,255,255,.34)");hg.addColorStop(0.65,"rgba(255,255,255,.10)");hg.addColorStop(1,"rgba(255,255,255,0)");
+  ctx.fillStyle=hg;ctx.fillRect(x,y,w,h);
+  ctx.strokeStyle="rgba(255,240,200,.55)";ctx.lineWidth=1.6;
+  ctx.beginPath();ctx.ellipse(cx,cy,w*0.40,h*0.40,0,0,6.29);ctx.stroke();
+  ctx.strokeStyle="rgba(255,240,200,.28)";
+  ctx.beginPath();ctx.ellipse(cx,cy,w*0.44,h*0.44,0,0,6.29);ctx.stroke();
+  switch(a.f){
+    case "fox":drawQuad(card,a,cx,cy,U,V,{head:"fox",tails:9,spread:1.5});break;
+    case "dragon":drawDragon(card,a,cx+w*0.05,cy,U*0.92,V,{rain:card.name==="应龙"});break;
+    case "kunpeng":drawKunpeng(card,a,cx,cy,U,V,now);break;
+    case "qilin":drawQuad(card,a,cx,cy,U,V,{head:"deer",antlers:1,hoof:1,pattern:"scales",mane:1,tail:1,tailColor:"#ff7a45"});break;
+    case "phoenix":drawBird(card,a,cx,cy,U,V,{crest:1,tailN:9,spread:1.5,flame:1});break;
+    case "zhuque":drawBird(card,a,cx,cy,U,V,{crest:1,tailN:7,spread:1.35,flame:1,fierce:1});break;
+    case "baize":drawQuad(card,a,cx,cy,U,V,{head:"lion",horn:1,beard:1,tail:1});break;
+    case "taotie":drawFront(card,a,cx,cy,U,V,"taotie");break;
+    case "bifang":drawBird(card,a,cx,cy,U,V,{oneLeg:1,crest:1,tailN:5,flame:1});break;
+    case "zhulong":drawDragon(card,a,cx+w*0.05,cy+h*0.04,U*0.92,V*0.92,{noLegs:1,human:1,candle:1});break;
+    case "jingwei":drawBird(card,a,cx,cy,U,V,{stone:1,tailN:5,spread:1.0});break;
+    case "xuanwu":drawTurtle(card,a,cx,cy,U,V,{snake:1});break;
+    case "tiger":drawQuad(card,a,cx,cy,U,V,{head:"tiger",pattern:"stripes",tail:1});break;
+    case "qiongqi":drawQuad(card,a,cx,cy,U,V,{head:"tiger",pattern:"stripes",wing:1,tail:1});break;
+    case "taowu":drawQuad(card,a,cx,cy,U,V,{head:"tiger",pattern:"spots",tails:3,spread:0.8});break;
+    case "hundun":drawFront(card,a,cx,cy,U,V,"hundun");break;
+    case "chongming":drawBird(card,a,cx,cy,U,V,{crest:1,doubleEye:1,tailN:7});break;
+    case "pig":drawQuad(card,a,cx,cy,U,V,{head:"pig",tail:1});break;
+    case "zheng":drawQuad(card,a,cx,cy,U,V,{head:"leopard",pattern:"spots",horn:1,tails:5,spread:1.2});break;
+    case "gudiao":drawBird(card,a,cx,cy,U,V,{horn:1,fierce:1,tailN:6,beak:"#3a4356"});break;
+    case "xuangui":drawTurtle(card,a,cx,cy,U,V,{birdHead:1,snakeTail:1});break;
+    case "lushu":drawQuad(card,a,cx,cy,U,V,{head:"horse",pattern:"stripes",hoof:1,tail:1,tailColor:"#e63950"});break;
+    case "ape":drawApe(card,a,cx,cy,U,V);break;
+    default:drawQuad(card,a,cx,cy,U,V,{head:"tiger",tail:1});
+  }
+  /* 前景光尘+暗角 */
+  const r=rng(card.seed^0x99dd);ctx.fillStyle="#fff3cf";
+  for(let i=0;i<18;i++){ctx.globalAlpha=0.25+r()*0.6;circ(x+r()*w,y+r()*h,0.8+r()*1.8,"#fff3cf");}
+  ctx.globalAlpha=1;
+  const vg=ctx.createRadialGradient(cx,cy,w*0.28,cx,cy,w*0.72);
+  vg.addColorStop(0,"rgba(0,0,0,0)");vg.addColorStop(1,"rgba(0,0,0,.34)");
+  ctx.fillStyle=vg;ctx.fillRect(x,y,w,h);
+  ctx.strokeStyle="rgba(255,215,110,.65)";ctx.lineWidth=1.6;rr(x+2,y+2,w-4,h-4,11);ctx.stroke();
   ctx.restore();
 }
+
+/* ---------- 像素点卡面 v0.3 (配色由Groq免费模型gpt-oss-20b生成, 原创像素绘制) ---------- */
+const PIXEL_PAL={"九尾狐":["#FF9F43","#2E2E2E"],"应龙":["#2C3E50","#E67E22"],"鲲鹏":["#2980B9","#F1C40F"],"麒麟":["#27AE60","#E74C3C"],"凤凰":["#E74C3C","#F39C12"],"白泽":["#F5F0E6","#34495E"],"饕餮":["#8E44AD","#F1C40F"],"毕方":["#D35400","#2C3E50"],"烛龙":["#C0392B","#F7DC6F"],"精卫":["#1ABC9C","#E74C3C"],"玄武":["#34495E","#BDC3C7"],"朱雀":["#E74C3C","#F1C40F"],"青龙":["#16A085","#2C3E50"],"白虎":["#F5F0E6","#C0392B"],"穷奇":["#8E44AD","#2980B9"],"梼杌":["#D4AC0D","#2C3E50"],"混沌":["#7D3C98","#F1C40F"],"重明鸟":["#F39C12","#27AE60"],"当康":["#E67E22","#2C3E50"],"狰":["#C0392B","#1ABC9C"],"蛊雕":["#6E2C00","#F1C40F"],"旋龟":["#27AE60","#F39C12"],"鹿蜀":["#1F618D","#F5B041"],"狌狌":["#5D6D7E","#EB984E"]};
+const PIXEL_KIND={"九尾狐":"fox","应龙":"dragon","鲲鹏":"bird","麒麟":"beast","凤凰":"bird","白泽":"beast","饕餮":"monster","毕方":"bird","烛龙":"dragon","精卫":"bird","玄武":"turtle","朱雀":"bird","青龙":"dragon","白虎":"beast","穷奇":"monster","梼杌":"monster","混沌":"chaos","重明鸟":"bird","当康":"boar","狰":"beast","蛊雕":"bird","旋龟":"turtle","鹿蜀":"deer","狌狌":"ape"};
+function shade(hex,f){const n=parseInt(hex.slice(1),16);let r=n>>16,g=n>>8&255,b=n&255;
+  r=Math.min(255,Math.max(0,Math.round(r*f)));g=Math.min(255,Math.max(0,Math.round(g*f)));b=Math.min(255,Math.max(0,Math.round(b*f)));
+  return "#"+((1<<24)+(r<<16)+(g<<8)+b).toString(16).slice(1);}
+function drawPixelBeast(card,cx,cy,w,h,now){
+  const pal=PIXEL_PAL[card.name]||["#888","#ffd76e"],body=pal[0],acc=pal[1];
+  const dark=shade(body,0.55),light=shade(body,1.35),belly="#fff3d6",ink="#141824";
+  const kind=PIXEL_KIND[card.name]||"beast",r=rng(card.seed^0x77aa);
+  const GW=48,GH=32,cell=Math.min(w/GW,h/GH),ox=cx-GW*cell/2,oy=cy-GH*cell/2+Math.round(Math.sin(now/600+card.seed%10))*cell;
+  const px=(x,y,c,ww,hh)=>{ctx.fillStyle=c;ctx.fillRect(ox+Math.round(x)*cell,oy+Math.round(y)*cell,(ww||1)*cell+0.5,(hh||1)*cell+0.5);};
+  const ell=(ex,ey,rx,ry,c)=>{for(let y=Math.floor(ey-ry);y<=ey+ry;y++)for(let x=Math.floor(ex-rx);x<=ex+rx;x++){
+    const dx=(x-ex)/rx,dy=(y-ey)/ry;if(dx*dx+dy*dy<=1)px(x,y,c);}};
+  const line=(x0,y0,x1,y1,c,th)=>{const n=Math.max(Math.abs(x1-x0),Math.abs(y1-y0),1);
+    for(let i=0;i<=n;i++)px(x0+(x1-x0)*i/n,y0+(y1-y0)*i/n,c,th||1,th||1);};
+  /* 影 */
+  ell(24,29,15,2,"rgba(0,0,0,.35)");
+  /* 尾/翼先画 */
+  if(kind==="fox"){for(let i=0;i<9;i++){const a=-0.9+i*0.22,tx=36+Math.cos(a)*9,ty=18+Math.sin(a)*10;
+      line(33,20,tx,ty,i%2?body:light,2);px(tx,ty,belly,2,2);}}
+  else if(kind==="bird"||card.wings){for(const s of[-1,1])for(let i=0;i<4;i++)
+      line(24+s*6,14,24+s*(13+i*2),8+i*3,i%2?dark:acc,2);}
+  else{for(let i=0;i<card.tails;i++){line(36,20,43,12+i*3,body,2);px(43,12+i*3,acc,2,2);}}
+  /* 腿 */
+  if(kind!=="turtle"&&kind!=="chaos")for(const lx of[15,20,29,34]){px(lx,24,dark,3,5);px(lx,28,ink,3,1);}
+  if(kind==="bird")for(const lx of[21,27]){px(lx,25,acc,1,4);px(lx-1,29,acc,3,1);}
+  /* 身 */
+  if(kind==="turtle"){ell(25,20,14,7,dark);ell(25,19,12,6,body);
+    for(let i=0;i<5;i++)px(16+i*4,16+(i%2)*3,acc,3,2);
+    ell(9,18,4,4,light);px(7,17,ink,1,1);px(6,19,acc,2,1);}
+  else if(kind==="chaos"){ell(24,18,13,10,body);ell(24,18,10,7,light);ell(24,18,6,4,acc);
+    for(let i=0;i<14;i++)px(13+r()*22,9+r()*18,i%2?dark:belly,2,2);}
+  else{
+    ell(25,19,13,7,ink);ell(25,19,12,6,body);ell(24,22,8,3,belly);
+    /* 纹样像素 */
+    for(let i=0;i<16;i++){const x=15+r()*20,y=14+r()*9;px(x,y,i%3?dark:acc,2,1);}
+    /* 头 */
+    ell(13,13,7,6,ink);ell(13,13,6,5,body);ell(11,16,4,2,belly);
+    if(kind==="fox"||kind==="beast"||kind==="deer"){px(8,5,dark,3,5);px(9,6,"#ffb7c9",1,3);px(15,5,dark,3,5);px(16,6,"#ffb7c9",1,3);}
+    if(kind==="bird"){px(4,13,acc,5,2);px(5,15,shade(acc,0.7),3,1);
+      for(let i=0;i<3;i++)line(13,8,10+i*3,3,i%2?acc:dark,2);}
+    if(kind==="dragon"){for(const s of[0,1]){line(10+s*6,8,8+s*7,2,acc,2);line(9+s*6,5,5+s*6,4,acc,1);}
+      px(5,15,belly,3,1);for(let i=0;i<4;i++)px(20+i*4,11,acc,2,3);}
+    if(kind==="monster"||kind==="boar"){px(6,17,belly,2,3);px(18,17,belly,2,3);
+      for(let i=0;i<5;i++)line(8+i*3,8,7+i*3,4,acc,2);}
+    if(kind==="ape"){ell(13,13,5,5,belly);px(6,12,body,2,3);px(19,12,body,2,3);
+      line(34,18,42,24,body,3);px(42,24,belly,2,2);}
+    if(kind==="deer"){line(10,8,6,2,acc,2);line(16,8,20,2,acc,2);line(8,5,4,5,acc,1);line(18,5,22,5,acc,1);}
+    /* 眼鼻腮红 */
+    px(10,12,ink,2,2);px(10,12,"#fff",1,1);px(7,15,ink,1,1);
+    px(15,15,"rgba(255,130,160,.8)",3,1);
+    if(kind==="monster"){px(8,16,ink,7,1);for(let i=0;i<3;i++)px(9+i*2,17,belly,1,2);}
+  }
+  /* 稀有度像素闪光 */
+  if(card.rarity==="SSR"||card.rarity==="UR")for(let i=0;i<10;i++){
+    const x=4+r()*40,y=2+r()*24;px(x,y,"#ffe98a",1,1);px(x-1,y,"rgba(255,233,138,.6)",1,1);px(x+1,y,"rgba(255,233,138,.6)",1,1);px(x,y-1,"rgba(255,233,138,.6)",1,1);px(x,y+1,"rgba(255,233,138,.6)",1,1);}
+}
+
+
+/* 像素点渲染: 精细原画低清离屏(112x78)再最近邻放大, 如100bcards像素卡, 省包体 */
+const _pixCache={};
+function drawPixelArt(card,x,y,w,h,now){
+  const key=card.name+"|"+card.rarity;
+  let off=_pixCache[key];
+  if(!off){off=document.createElement('canvas');off.width=112;off.height=78;
+    const main=ctx;ctx=off.getContext('2d');ctx.setTransform(1,0,0,1,0,0);
+    try{drawSpeciesArt(card,0,0,112,78,0);}finally{ctx=main;}
+    _pixCache[key]=off;}
+  ctx.save();rr(x,y,w,h,12);ctx.clip();
+  ctx.imageSmoothingEnabled=false;
+  ctx.drawImage(off,x,y,w,h);
+  ctx.imageSmoothingEnabled=true;
+  /* 像素闪光点 */
+  const r=rng(card.seed^0x99dd);ctx.fillStyle="#fff3cf";
+  const cell=Math.max(3,w/56);
+  for(let i=0;i<14;i++){ctx.globalAlpha=0.3+r()*0.6;
+    ctx.fillRect(x+Math.floor(r()*56)*cell,y+Math.floor(r()*39)*cell,cell,cell);}
+  ctx.globalAlpha=1;ctx.restore();
+}
+
 function drawCard(card,cx,cy,w,now,mini){
   const h=w*1.42,x=cx-w/2,y=cy-h/2,rc=RAR[card.rarity],r=rng(card.seed^0x51ab);
   const fancy=card.rarity==="SSR"||card.rarity==="UR";
@@ -235,36 +650,8 @@ function drawCard(card,cx,cy,w,now,mini){
     const sg=ctx.createLinearGradient(sx,0,sx+w*0.35,0);
     sg.addColorStop(0,"rgba(255,255,255,0)");sg.addColorStop(0.5,"rgba(255,240,190,.45)");sg.addColorStop(1,"rgba(255,255,255,0)");
     ctx.fillStyle=sg;ctx.fillRect(x-3,y-3,w+6,h+6);ctx.restore();}
-  /* 场景: 天空/星/月/山/雾/地 */
-  const sx0=x+8,sy0=y+8,sw=w-16,sh=h*0.47;
-  ctx.save();rr(sx0,sy0,sw,sh,12);ctx.clip();
-  g=ctx.createLinearGradient(0,sy0,0,sy0+sh);
-  g.addColorStop(0,"hsl("+card.hue+",58%,30%)");g.addColorStop(0.6,"hsl("+((card.hue+45)%360)+",55%,20%)");
-  g.addColorStop(1,"hsl("+((card.hue+80)%360)+",50%,13%)");
-  ctx.fillStyle=g;ctx.fillRect(sx0,sy0,sw,sh);
-  ctx.fillStyle="rgba(255,255,255,.85)";
-  for(let i=0;i<36;i++){const px=sx0+r()*sw,py=sy0+r()*sh*0.55,ps=r()*1.7+0.4;
-    ctx.globalAlpha=0.3+r()*0.7;ctx.fillRect(px,py,ps,ps);}
-  ctx.globalAlpha=1;
-  const mx=sx0+sw*card.moonX,my=sy0+sh*0.24;
-  const mg=ctx.createRadialGradient(mx,my,2,mx,my,w*0.16);
-  mg.addColorStop(0,"rgba(255,244,200,.95)");mg.addColorStop(0.35,"rgba(255,230,160,.45)");mg.addColorStop(1,"rgba(255,230,160,0)");
-  ctx.fillStyle=mg;ctx.beginPath();ctx.arc(mx,my,w*0.16,0,6.29);ctx.fill();
-  ctx.fillStyle="#fff3cf";ctx.beginPath();ctx.arc(mx,my,w*0.055,0,6.29);ctx.fill();
-  for(let layer=0;layer<3;layer++){
-    ctx.fillStyle="hsla("+((card.hue+30+layer*25)%360)+",45%,"+(24-layer*5)+"%,.92)";
-    ctx.beginPath();ctx.moveTo(sx0,sy0+sh);
-    const base=sy0+sh*(0.55+layer*0.14);
-    for(let i=0;i<=6;i++){const px=sx0+sw*i/6;
-      ctx.lineTo(px,base-Math.abs(Math.sin(i*1.7+card.seed%7+layer))*sh*0.30*card.peak);}
-    ctx.lineTo(sx0+sw,sy0+sh);ctx.closePath();ctx.fill();}
-  ctx.fillStyle="rgba(255,255,255,.13)";
-  for(let i=0;i<3;i++){ctx.beginPath();ctx.ellipse(sx0+sw*(0.25+i*0.25),sy0+sh*(0.72+i*0.07),sw*0.34,sh*0.05,0,0,6.29);ctx.fill();}
-  ctx.fillStyle="rgba(0,0,0,.28)";ctx.beginPath();
-  ctx.ellipse(cx,sy0+sh*0.93,w*0.30,sh*0.045,0,0,6.29);ctx.fill();
-  drawBeast(card,cx,sy0+sh*0.66,sw,sh,now);
-  ctx.restore();
-  text(card.glyph,cx,y+h*0.245,w*0.30,"rgba(255,255,255,.10)","center",true);
+  const sx0=x+8,sy0=y+8,sw=w-16,sh=h*0.435;
+  drawPixelArt(card,sx0,sy0,sw,sh,now);
   if(mini){
     text(card.rarity,x+7,y+13,Math.max(10,w*0.17),rc.color,"left",true);
     if(card.isNew){ctx.fillStyle="#c2185b";ctx.beginPath();ctx.arc(x+w-9,y+11,7,0,6.29);ctx.fill();
@@ -275,20 +662,22 @@ function drawCard(card,cx,cy,w,now,mini){
   ctx.save();ctx.translate(x+22,y+25);ctx.rotate(Math.PI/4);
   ctx.fillStyle=rc.color;ctx.fillRect(-7,-7,14,14);
   ctx.fillStyle="rgba(255,255,255,.65)";ctx.fillRect(-7,-7,7,7);ctx.restore();
-  text(card.rarity+" · "+rc.label,x+38,y+25,15,rc.color,"left",true);
+  ctx.fillStyle="rgba(10,14,22,.72)";rr(x+10,y+12,118,26,13);ctx.fill();text(card.rarity+" · "+rc.label,x+38,y+25,15,rc.color,"left",true);
   if(card.isNew){ctx.fillStyle="#c2185b";rr(x+w-62,y+13,50,24,12);ctx.fill();
     text("NEW!",x+w-37,y+26,13,"#fff","center",true);}
-  text(card.name,cx,y+h*0.53,w*0.115,"#fff","center",true);
-  text("「"+card.title+"」 "+card.era+" · "+card.region,cx,y+h*0.588,12.5,"#c9d4e6");
-  text(card.nature+" · 职司"+card.duty+" · 万灵排名 #"+card.rank,cx,y+h*0.635,12,"#9fb0c3");
+  text(card.name,cx,y+h*0.542,w*0.102,"#fff","center",true);
+  const cul=CULTURE[card.name]||["","",""];
+  text("「"+card.title+"」 "+card.era+" · "+card.region,cx,y+h*0.598,12.5,"#c9d4e6");
+  text(cul[0]+" · 象征"+cul[1],cx,y+h*0.628,12,"#ffd76e","center",true);
+  text(cul[2],cx,y+h*0.654,11,"#e8e2d0");
   /* 寿元条 */
-  text("寿元 "+card.age+"/"+card.life+"岁",x+18,y+h*0.672,12,"#b9c2d0","left");
-  ctx.fillStyle="#2a3242";rr(x+18,y+h*0.69,w-36,7,3.5);ctx.fill();
+  text("寿元 "+card.age+"/"+card.life+"岁 · "+card.nature+" · 职司"+card.duty,x+18,y+h*0.682,11.5,"#b9c2d0","left");
+  ctx.fillStyle="#2a3242";rr(x+18,y+h*0.700,w-36,7,3.5);ctx.fill();
   g=ctx.createLinearGradient(x,y,x+w,y);g.addColorStop(0,rc.dark);g.addColorStop(1,rc.color);
-  ctx.fillStyle=g;rr(x+18,y+h*0.69,(w-36)*Math.min(1,card.age/card.life),7,3.5);ctx.fill();
+  ctx.fillStyle=g;rr(x+18,y+h*0.700,(w-36)*Math.min(1,card.age/card.life),7,3.5);ctx.fill();
   /* 六维雷达 */
   const labels=["体魄","灵智","福缘","名望","气运","容貌"];
-  const rcx=x+w*0.30,rcy=y+h*0.815,RAD=w*0.155;
+  const rcx=x+w*0.30,rcy=y+h*0.832,RAD=w*0.155;
   for(let ring=1;ring<=3;ring++){ctx.strokeStyle="rgba(159,176,195,.28)";ctx.lineWidth=1;ctx.beginPath();
     for(let i=0;i<6;i++){const a=-Math.PI/2+i*Math.PI/3,px=rcx+Math.cos(a)*RAD*ring/3,py=rcy+Math.sin(a)*RAD*ring/3;
       i?ctx.lineTo(px,py):ctx.moveTo(px,py);}ctx.closePath();ctx.stroke();}
@@ -297,10 +686,10 @@ function drawCard(card,cx,cy,w,now,mini){
     i?ctx.lineTo(px,py):ctx.moveTo(px,py);});
   ctx.closePath();ctx.fillStyle=rc.color+"55";ctx.fill();ctx.strokeStyle=rc.color;ctx.lineWidth=2;ctx.stroke();
   labels.forEach((lb,i)=>{const a=-Math.PI/2+i*Math.PI/3;
-    text(lb,x+w*0.545,y+h*0.735+i*h*0.0335,12,"#d8dfec","left");
-    text(String(card.stats[i]),x+w*0.70,y+h*0.735+i*h*0.0335,12,rc.color,"left",true);
-    ctx.fillStyle="#2a3242";rr(x+w*0.765,y+h*0.735+i*h*0.0335-3,w*0.17,6,3);ctx.fill();
-    ctx.fillStyle=rc.color;rr(x+w*0.765,y+h*0.735+i*h*0.0335-3,w*0.17*card.stats[i]/100,6,3);ctx.fill();});
+    text(lb,x+w*0.545,y+h*0.752+i*h*0.0325,12,"#d8dfec","left");
+    text(String(card.stats[i]),x+w*0.70,y+h*0.752+i*h*0.0325,12,rc.color,"left",true);
+    ctx.fillStyle="#2a3242";rr(x+w*0.765,y+h*0.752+i*h*0.0325-3,w*0.17,6,3);ctx.fill();
+    ctx.fillStyle=rc.color;rr(x+w*0.765,y+h*0.752+i*h*0.0325-3,w*0.17*card.stats[i]/100,6,3);ctx.fill();});
   text(card.talents.length?"天赋："+card.talents.join(" · "):"天赋：—",cx,y+h*0.945,13,"#ffd76e","center",true);
   text("「此刻心愿："+card.wish+"」",cx,y+h*0.978,12,"#e8e2d0");
   text("#"+card.seed.toString(36).toUpperCase(),x+w-14,y+h*0.452,9.5,"rgba(255,255,255,.55)","right");
@@ -396,7 +785,7 @@ function draw(now){
   btn(W*0.70,10,52,34,save.muted?"🔇":"🔊",()=>{save.muted=!save.muted;persist();if(!save.muted)sfx.pop();},"#33415c");
   if(view==="home"){
     text("山 海 万 灵",cx,H*0.085,42,"#ffd76e","center",true);
-    text("从万灵中抽一只属于你的",cx,H*0.132,17,"#e8e2d0");
+    text("一卡一典故 · 读懂中华山海万灵",cx,H*0.132,17,"#e8e2d0");
     text("已抽 "+save.draws+" 次 · 图鉴 "+Object.keys(save.dex).length+" 种 · 灵尘 "+save.dust+" · 成就 "+Object.keys(save.ach).length+"/"+ACH.length,cx,H*0.168,13.5,"#9fb0c3");
     text("SSR保底 "+save.sinceSSR+"/90（50抽起递增，90必出）",cx,H*0.198,12.5,"#7d8aa0");
     drawPack(now,0);
