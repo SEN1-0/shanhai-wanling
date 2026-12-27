@@ -1,0 +1,536 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>山海万灵 · 万象抽卡</title>
+<style>html,body{margin:0;height:100%;background:#0c1018;overflow:hidden}canvas{display:block;width:100%;height:100%;touch-action:none}</style>
+</head><body><canvas id="c"></canvas>
+<script>
+"use strict";
+/* 《山海万灵》v0.2 (2026-12-27) 原创主题/数据/文案/美术, 只学100bcards机制结构
+   精致卡面 + 跟手撕包 + 翻卡光效 + 合成音效 + 成就 + 每抽必记 + 保底透明
+   全Canvas绘制, 安全区右18%底20%不放核心按钮, 单文件零外链 */
+const cv=document.getElementById('c'),ctx=cv.getContext('2d');
+let W=0,H=0,DPR=1;
+function resize(){DPR=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;ctx.setTransform(DPR,0,0,DPR,0,0);}
+addEventListener('resize',resize);resize();
+/* ---------- 原创数据表 ---------- */
+const REGIONS=["东海之滨","昆仑之丘","青丘之野","归墟之渊","扶桑之林","弱水之畔","钟山之巅","云梦之泽"];
+const ERAS=["上古","远古","中古","近古"];
+const SPECIES=[["九尾狐","狐"],["应龙","龙"],["鲲鹏","鹏"],["麒麟","麟"],["凤凰","凤"],["白泽","泽"],["饕餮","餮"],["毕方","毕"],["烛龙","烛"],["精卫","卫"],["玄武","武"],["朱雀","雀"],["青龙","青"],["白虎","虎"],["穷奇","奇"],["梼杌","杌"],["混沌","沌"],["重明鸟","明"],["当康","康"],["狰","狰"],["蛊雕","雕"],["旋龟","龟"],["鹿蜀","鹿"],["狌狌","狌"]];
+const NATURES=["温顺亲人","桀骜难驯","机敏多疑","憨厚贪吃","清高孤傲","活泼好动","沉稳寡言","好奇心重"];
+const DUTIES=["守山","巡海","司雨","引路","护梦","报信","镇宅","寻宝","守夜","送福"];
+const WISHES=["想吃一顿热乎的","想去看看海的另一边","想睡个没有梦的觉","想找到失散的同伴","想学会人类的语言","想看一次人间的灯会","想把名字刻在山上","想交一个朋友","想晒晒太阳发发呆","想回家看看"];
+const TALENTS=["夜视","御风","听潮","辨药","避水","通灵","疾行","隐匿","生花","聚宝"];
+const RARITIES=[
+ {k:"N",p:0.793,color:"#aeb8c4",dark:"#5c6675",label:"凡灵"},
+ {k:"R",p:0.198,color:"#4da3ff",dark:"#1d5fa8",label:"灵兽"},
+ {k:"SR",p:0.0079,color:"#c084ff",dark:"#7b3fd4",label:"珍兽"},
+ {k:"SSR",p:0.0004,color:"#ffb400",dark:"#b7791f",label:"神兽"},
+ {k:"UR",p:0.00002,color:"#ff5da2",dark:"#c2185b",label:"上古神祇"}];
+const RAR=Object.fromEntries(RARITIES.map(r=>[r.k,r]));
+/* ---------- 存档: 每抽必记 ---------- */
+const KEY="shanhai-wanling-v02";
+let save={draws:0,log:[],dex:{},counts:{N:0,R:0,SR:0,SSR:0,UR:0},sinceSSR:0,dust:0,ach:{},exp:0,muted:false,tenCount:0};
+try{const s=JSON.parse(localStorage.getItem(KEY)||localStorage.getItem("shanhai-wanling-v01"));if(s&&typeof s==="object")save=Object.assign(save,s);}catch(e){}
+function persist(){try{localStorage.setItem(KEY,JSON.stringify(save));}catch(e){}}
+function level(){return 1+Math.floor(Math.sqrt(save.exp/60));}
+function rng(seed){let a=seed>>>0;return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function makeCard(seed,rarity){
+  const r=rng(seed),pick=a=>a[Math.floor(r()*a.length)];
+  const sp=pick(SPECIES);
+  const stats=Array.from({length:6},()=>Math.round(20+r()*75));
+  if(rarity==="SR")for(let i=0;i<6;i++)stats[i]=Math.min(100,stats[i]+8);
+  if(rarity==="SSR"||rarity==="UR")for(let i=0;i<6;i++)stats[i]=Math.min(100,stats[i]+18);
+  const age=Math.floor(r()*900)+1,life=age+Math.floor(r()*600)+10;
+  const talents=[];const tn=rarity==="N"?0:rarity==="R"?1:2;
+  while(talents.length<tn){const t=pick(TALENTS);if(!talents.includes(t))talents.push(t);}
+  return {seed,rarity,name:sp[0],glyph:sp[1],region:pick(REGIONS),era:pick(ERAS),
+    nature:pick(NATURES),duty:pick(DUTIES),wish:pick(WISHES),stats,age,life,talents,
+    hue:Math.floor(r()*360),horns:Math.floor(r()*3),wings:r()<0.45,tails:1+Math.floor(r()*4),
+    pattern:Math.floor(r()*3),ears:Math.floor(r()*3),moonX:0.2+r()*0.6,peak:0.5+r()*0.5,
+    rank:1+Math.floor(r()*90000),title:pick(["山间客","海上来客","夜行者","守梦人","逐光者","听潮人","云外仙","人间客"])};
+}
+function rollRarity(){
+  if(save.sinceSSR>=89)return Math.random()<0.1?"UR":"SSR";
+  let boost=save.sinceSSR>=50?(save.sinceSSR-49)*0.01:0;
+  const x=Math.random();
+  if(x<RARITIES[4].p+boost*0.05)return "UR";
+  if(x<RARITIES[4].p+RARITIES[3].p+boost)return "SSR";
+  if(x<0.00932)return "SR";
+  if(x<0.20732)return "R";
+  return "N";
+}
+/* ---------- 成就 ---------- */
+const ACH=[
+ ["first","初撕万灵包","完成第1次抽卡",s=>s.draws>=1,10],
+ ["d10","小试身手","累计抽卡10次",s=>s.draws>=10,20],
+ ["d50","渐入佳境","累计抽卡50次",s=>s.draws>=50,40],
+ ["d100","百抽不倦","累计抽卡100次",s=>s.draws>=100,80],
+ ["d300","万灵常客","累计抽卡300次",s=>s.draws>=300,150],
+ ["ten1","十连初体验","完成1次十连",s=>s.tenCount>=1,20],
+ ["ten10","十连达人","完成10次十连",s=>s.tenCount>=10,80],
+ ["r1","灵兽初现","抽到第1张R",s=>s.counts.R>=1,15],
+ ["sr1","珍兽临门","抽到第1张SR",s=>s.counts.SR>=1,50],
+ ["ssr1","神兽降世","抽到第1张SSR",s=>s.counts.SSR>=1,120],
+ ["ur1","上古神祇","抽到第1张UR",s=>s.counts.UR>=1,300],
+ ["dex10","图鉴入门","收集10种灵兽",s=>Object.keys(s.dex).length>=10,40],
+ ["dex24","万灵初识","收集24种灵兽",s=>Object.keys(s.dex).length>=24,100],
+ ["dex50","图鉴大师","收集50种灵兽",s=>Object.keys(s.dex).length>=50,200],
+ ["dust100","灵尘小富","灵尘达到100",s=>s.dust>=100,40],
+ ["dust500","灵尘大户","灵尘达到500",s=>s.dust>=500,100],
+ ["old","千年老灵","抽到900岁以上的灵兽",s=>s._last&&s._last.age>=900,60],
+ ["young","幼崽报到","抽到10岁以下的灵兽",s=>s._last&&s._last.age<=10,60],
+ ["strong","力拔山兮","抽到体魄95+",s=>s._last&&s._last.stats[0]>=95,60],
+ ["wise","灵智通天","抽到灵智95+",s=>s._last&&s._last.stats[1]>=95,60],
+ ["lucky","福星高照","抽到福缘95+",s=>s._last&&s._last.stats[2]>=95,60],
+ ["pretty","倾国倾城","抽到容貌95+",s=>s._last&&s._last.stats[5]>=95,60],
+ ["allrar","五档齐全","五种稀有度都抽到过",s=>RARITIES.every(r=>s.counts[r.k]>0),150],
+ ["pity","保底守护者","吃满90抽保底",s=>s._pityHit===true,80],
+ ["lv5","小有成就","达到Lv.5",s=>level()>=5,60],
+ ["lv10","万灵之友","达到Lv.10",s=>level()>=10,150],
+];
+let toasts=[];
+function checkAch(card){
+  save._last=card||save._last;
+  for(const [id,name,desc,fn,exp] of ACH){
+    if(!save.ach[id]&&fn(save)){save.ach[id]=Date.now();save.exp+=exp;
+      toasts.push({text:"🏆 成就达成："+name+"  +"+exp+"经验",until:performance.now()+2600+toasts.length*400});
+      sfx.chime();}
+  }
+  delete save._last;delete save._pityHit;persist();
+}
+function drawOne(pack){
+  const pity=save.sinceSSR>=89;
+  const rarity=rollRarity();
+  const seed=(Math.random()*0xffffffff)>>>0;
+  const card=makeCard(seed,rarity);
+  const isNew=!save.dex[card.name+"|"+rarity];
+  save.draws++;save.counts[rarity]++;
+  save.sinceSSR=(rarity==="SSR"||rarity==="UR")?0:save.sinceSSR+1;
+  if(isNew)save.dex[card.name+"|"+rarity]=seed;else save.dust+=rarity==="N"?1:rarity==="R"?5:rarity==="SR"?30:100;
+  save.exp+=rarity==="N"?2:rarity==="R"?5:rarity==="SR"?20:60;
+  save.log.unshift({t:Date.now(),pack,seed,rarity,name:card.name,isNew});
+  if(save.log.length>300)save.log.length=300;
+  if(pity&&(rarity==="SSR"||rarity==="UR"))save._pityHit=true;
+  persist();checkAch(card);
+  return {...card,isNew};
+}
+/* ---------- 音效: WebAudio合成(小站版换离线MP3) ---------- */
+const sfx=(()=>{let ac=null,master=null;
+  function ctxA(){if(save.muted)return null;
+    if(!ac){try{ac=new (window.AudioContext||window.webkitAudioContext)();
+      master=ac.createGain();master.gain.value=0.5;master.connect(ac.destination);}catch(e){return null;}}
+    if(ac.state==="suspended")ac.resume();return ac;}
+  function noise(dur,filterFreq,type,vol,slideTo){const a=ctxA();if(!a)return;
+    const len=a.sampleRate*dur,buf=a.createBuffer(1,len,a.sampleRate),d=buf.getChannelData(0);
+    for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*(1-i/len);
+    const src=a.createBufferSource();src.buffer=buf;
+    const f=a.createBiquadFilter();f.type=type||"bandpass";f.frequency.value=filterFreq;f.Q.value=0.8;
+    if(slideTo)f.frequency.exponentialRampToValueAtTime(slideTo,a.currentTime+dur);
+    const g=a.createGain();g.gain.setValueAtTime(vol||0.6,a.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001,a.currentTime+dur);
+    src.connect(f);f.connect(g);g.connect(master);src.start();}
+  function tone(freq,dur,type,vol,delay,slideTo){const a=ctxA();if(!a)return;
+    const t0=a.currentTime+(delay||0),o=a.createOscillator(),g=a.createGain();
+    o.type=type||"sine";o.frequency.setValueAtTime(freq,t0);
+    if(slideTo)o.frequency.exponentialRampToValueAtTime(slideTo,t0+dur);
+    g.gain.setValueAtTime(0,t0);g.gain.linearRampToValueAtTime(vol||0.25,t0+0.015);
+    g.gain.exponentialRampToValueAtTime(0.001,t0+dur);
+    o.connect(g);g.connect(master);o.start(t0);o.stop(t0+dur+0.05);}
+  return {
+    click(){tone(660,0.07,"triangle",0.15);},
+    tear(){noise(0.45,2400,"bandpass",0.7,700);noise(0.3,4200,"highpass",0.35,1800);},
+    flip(){noise(0.22,900,"bandpass",0.4,2600);},
+    sting(r){const base={N:392,R:523,SR:659,SSR:784,UR:880}[r]||523;
+      const notes=r==="N"?[1]:r==="R"?[1,1.25]:r==="SR"?[1,1.25,1.5]:[1,1.25,1.5,2,2.5];
+      notes.forEach((m,i)=>tone(base*m,0.5,"triangle",0.28,i*0.09));
+      if(r==="SSR"||r==="UR"){noise(0.8,6000,"highpass",0.18,9000);tone(base/2,0.9,"sine",0.3,0);}},
+    chime(){tone(1047,0.35,"sine",0.22);tone(1568,0.45,"sine",0.2,0.12);},
+    pop(){tone(520,0.1,"sine",0.2,0,900);}
+  };})();
+/* ---------- 状态 ---------- */
+let view="home",current=null,tenResults=[],tenFlip=[],particles=[],flash=0,flashColor="#ffd76e";
+let tearAnim=null; /* {card,ten,t0,progress,dragging} */
+const buttons=[];
+function rr(x,y,w,h,r){ctx.beginPath();ctx.roundRect(x,y,w,h,Math.min(r,w/2,h/2));}
+function text(s,x,y,size,color,align,bold){ctx.fillStyle=color||"#e8e2d0";ctx.font=(bold?"bold ":"")+size+"px sans-serif";ctx.textAlign=align||"center";ctx.textBaseline="middle";ctx.fillText(s,x,y);}
+function btn(x,y,w,h,label,fn,color){buttons.push({x,y,w,h,fn});
+  const g=ctx.createLinearGradient(x,y,x,y+h);g.addColorStop(0,color||"#1f6f4a");g.addColorStop(1,"#123524");
+  ctx.fillStyle=g;rr(x,y,w,h,h/2);ctx.fill();
+  ctx.strokeStyle="rgba(255,215,110,.55)";ctx.lineWidth=1.2;rr(x,y,w,h,h/2);ctx.stroke();
+  text(label,x+w/2,y+h/2+1,Math.min(19,h*0.4),"#fff","center",true);}
+function burst(cx,cy,color,n,pow){for(let i=0;i<n;i++){const a=Math.random()*6.283,v=(0.4+Math.random())*(pow||3);
+  particles.push({x:cx,y:cy,vx:Math.cos(a)*v,vy:Math.sin(a)*v-1.2,life:1,decay:0.012+Math.random()*0.02,
+    size:2+Math.random()*4,color:Math.random()<0.3?"#ffffff":color,rot:Math.random()*6.28});}}
+function stepParticles(){particles=particles.filter(p=>p.life>0);
+  for(const p of particles){p.x+=p.vx;p.y+=p.vy;p.vy+=0.06;p.vx*=0.985;p.life-=p.decay;p.rot+=0.1;
+    ctx.save();ctx.globalAlpha=Math.max(0,p.life);ctx.translate(p.x,p.y);ctx.rotate(p.rot);
+    ctx.fillStyle=p.color;ctx.fillRect(-p.size/2,-p.size/2,p.size,p.size*0.6);ctx.restore();}}
+/* ---------- 精致卡面 ---------- */
+function drawBeast(card,cx,cy,w,h,now){
+  const r=rng(card.seed^0x9e37),bob=Math.sin(now/600+card.seed%10)*h*0.008;
+  ctx.save();ctx.translate(cx,cy+bob);
+  const body="hsl("+card.hue+",62%,66%)",dark="hsl("+card.hue+",55%,42%)",light="hsl("+card.hue+",75%,84%)";
+  /* 翼 */
+  if(card.wings)for(const s of[-1,1]){ctx.fillStyle=dark;
+    for(let i=0;i<4;i++){ctx.beginPath();
+      ctx.ellipse(s*w*(0.20+i*0.045),-h*(0.10+i*0.035),w*0.16,h*0.035,s*(0.55+i*0.16),0,6.29);ctx.fill();}}
+  /* 尾 */
+  ctx.strokeStyle=body;ctx.lineCap="round";
+  for(let i=0;i<card.tails;i++){ctx.lineWidth=w*0.045;
+    ctx.beginPath();ctx.moveTo(w*0.17,h*0.05);
+    ctx.quadraticCurveTo(w*0.34,h*(0.02-i*0.05),w*(0.30+0.02*i),-h*(0.10+i*0.045));ctx.stroke();
+    ctx.fillStyle=light;ctx.beginPath();ctx.arc(w*(0.30+0.02*i),-h*(0.10+i*0.045),w*0.035,0,6.29);ctx.fill();}
+  /* 腿 */
+  ctx.fillStyle=dark;
+  for(const lx of[-0.13,-0.05,0.09,0.16]){rr(w*lx-w*0.022,h*0.10,w*0.045,h*0.11,w*0.02);ctx.fill();}
+  /* 身: 渐变+腹光 */
+  let g=ctx.createLinearGradient(0,-h*0.14,0,h*0.16);
+  g.addColorStop(0,light);g.addColorStop(0.45,body);g.addColorStop(1,dark);
+  ctx.fillStyle=g;ctx.beginPath();ctx.ellipse(0,0,w*0.215,h*0.125,0,0,6.29);ctx.fill();
+  ctx.fillStyle="rgba(255,255,255,.35)";ctx.beginPath();ctx.ellipse(-w*0.02,h*0.055,w*0.14,h*0.055,0,0,6.29);ctx.fill();
+  /* 纹样 */
+  ctx.save();ctx.beginPath();ctx.ellipse(0,0,w*0.215,h*0.125,0,0,6.29);ctx.clip();
+  ctx.fillStyle="hsla("+((card.hue+40)%360)+",60%,38%,.55)";ctx.strokeStyle=ctx.fillStyle;
+  if(card.pattern===0){for(let i=0;i<7;i++){ctx.beginPath();ctx.arc((r()-0.5)*w*0.34,(r()-0.5)*h*0.16,w*(0.02+r()*0.03),0,6.29);ctx.fill();}}
+  else if(card.pattern===1){ctx.lineWidth=w*0.018;for(let i=0;i<5;i++){ctx.beginPath();
+    ctx.moveTo(-w*0.16+i*w*0.08,-h*0.13);ctx.quadraticCurveTo(-w*0.13+i*w*0.08,0,-w*0.16+i*w*0.08,h*0.13);ctx.stroke();}}
+  else{for(let i=0;i<9;i++){const sx=(r()-0.5)*w*0.36,sy=(r()-0.5)*h*0.17;
+    ctx.beginPath();ctx.moveTo(sx,sy-w*0.025);ctx.lineTo(sx+w*0.02,sy+w*0.02);ctx.lineTo(sx-w*0.02,sy+w*0.02);ctx.closePath();ctx.fill();}}
+  ctx.restore();
+  /* 头 */
+  const hx=-w*0.20,hy=-h*0.10;
+  if(card.ears===0)for(const s of[-1,1]){ctx.fillStyle=dark;ctx.beginPath();
+    ctx.moveTo(hx+s*w*0.05,hy-h*0.07);ctx.lineTo(hx+s*w*0.085,hy-h*0.17);ctx.lineTo(hx+s*w*0.005,hy-h*0.10);ctx.closePath();ctx.fill();
+    ctx.fillStyle="#ffb7c9";ctx.beginPath();
+    ctx.moveTo(hx+s*w*0.045,hy-h*0.085);ctx.lineTo(hx+s*w*0.07,hy-h*0.145);ctx.lineTo(hx+s*w*0.02,hy-h*0.10);ctx.closePath();ctx.fill();}
+  else if(card.ears===1)for(const s of[-1,1]){ctx.fillStyle=dark;ctx.beginPath();
+    ctx.ellipse(hx+s*w*0.075,hy-h*0.02,w*0.03,h*0.075,s*0.5,0,6.29);ctx.fill();}
+  g=ctx.createRadialGradient(hx-w*0.03,hy-h*0.04,w*0.02,hx,hy,w*0.13);
+  g.addColorStop(0,light);g.addColorStop(1,body);
+  ctx.fillStyle=g;ctx.beginPath();ctx.arc(hx,hy,w*0.115,0,6.29);ctx.fill();
+  /* 角 */
+  ctx.fillStyle="#f5e6c4";
+  for(let i=0;i<card.horns;i++){const ax=hx-w*0.045+i*w*0.075;
+    ctx.beginPath();ctx.moveTo(ax,hy-h*0.085);
+    ctx.quadraticCurveTo(ax+w*0.01,hy-h*0.19,ax+w*0.045,hy-h*0.215);
+    ctx.quadraticCurveTo(ax+w*0.035,hy-h*0.13,ax+w*0.05,hy-h*0.08);ctx.closePath();ctx.fill();}
+  /* 脸 */
+  ctx.fillStyle="#1a2030";ctx.beginPath();ctx.arc(hx-w*0.045,hy-h*0.01,w*0.017,0,6.29);ctx.fill();
+  ctx.fillStyle="#fff";ctx.beginPath();ctx.arc(hx-w*0.052,hy-h*0.018,w*0.006,0,6.29);ctx.fill();
+  ctx.strokeStyle="rgba(26,32,48,.7)";ctx.lineWidth=1.6;ctx.beginPath();
+  ctx.arc(hx-w*0.075,hy+h*0.035,w*0.028,0.2,2.4);ctx.stroke();
+  ctx.fillStyle="rgba(255,150,170,.55)";ctx.beginPath();ctx.ellipse(hx-w*0.005,hy+h*0.035,w*0.028,h*0.018,0,0,6.29);ctx.fill();
+  ctx.restore();
+}
+function drawCard(card,cx,cy,w,now,mini){
+  const h=w*1.42,x=cx-w/2,y=cy-h/2,rc=RAR[card.rarity],r=rng(card.seed^0x51ab);
+  const fancy=card.rarity==="SSR"||card.rarity==="UR";
+  /* 外框: 稀有度渐变+烫金流光 */
+  let g=ctx.createLinearGradient(x,y,x+w,y+h);
+  g.addColorStop(0,rc.color);g.addColorStop(0.5,rc.dark);g.addColorStop(1,rc.color);
+  ctx.fillStyle=g;rr(x-3,y-3,w+6,h+6,19);ctx.fill();
+  ctx.fillStyle="#151c2a";rr(x,y,w,h,16);ctx.fill();
+  if(fancy){ctx.save();rr(x-3,y-3,w+6,h+6,19);ctx.clip();
+    const sx=x+((now/9)%(w*2.2))-w*0.6;
+    const sg=ctx.createLinearGradient(sx,0,sx+w*0.35,0);
+    sg.addColorStop(0,"rgba(255,255,255,0)");sg.addColorStop(0.5,"rgba(255,240,190,.45)");sg.addColorStop(1,"rgba(255,255,255,0)");
+    ctx.fillStyle=sg;ctx.fillRect(x-3,y-3,w+6,h+6);ctx.restore();}
+  /* 场景: 天空/星/月/山/雾/地 */
+  const sx0=x+8,sy0=y+8,sw=w-16,sh=h*0.47;
+  ctx.save();rr(sx0,sy0,sw,sh,12);ctx.clip();
+  g=ctx.createLinearGradient(0,sy0,0,sy0+sh);
+  g.addColorStop(0,"hsl("+card.hue+",58%,30%)");g.addColorStop(0.6,"hsl("+((card.hue+45)%360)+",55%,20%)");
+  g.addColorStop(1,"hsl("+((card.hue+80)%360)+",50%,13%)");
+  ctx.fillStyle=g;ctx.fillRect(sx0,sy0,sw,sh);
+  ctx.fillStyle="rgba(255,255,255,.85)";
+  for(let i=0;i<36;i++){const px=sx0+r()*sw,py=sy0+r()*sh*0.55,ps=r()*1.7+0.4;
+    ctx.globalAlpha=0.3+r()*0.7;ctx.fillRect(px,py,ps,ps);}
+  ctx.globalAlpha=1;
+  const mx=sx0+sw*card.moonX,my=sy0+sh*0.24;
+  const mg=ctx.createRadialGradient(mx,my,2,mx,my,w*0.16);
+  mg.addColorStop(0,"rgba(255,244,200,.95)");mg.addColorStop(0.35,"rgba(255,230,160,.45)");mg.addColorStop(1,"rgba(255,230,160,0)");
+  ctx.fillStyle=mg;ctx.beginPath();ctx.arc(mx,my,w*0.16,0,6.29);ctx.fill();
+  ctx.fillStyle="#fff3cf";ctx.beginPath();ctx.arc(mx,my,w*0.055,0,6.29);ctx.fill();
+  for(let layer=0;layer<3;layer++){
+    ctx.fillStyle="hsla("+((card.hue+30+layer*25)%360)+",45%,"+(24-layer*5)+"%,.92)";
+    ctx.beginPath();ctx.moveTo(sx0,sy0+sh);
+    const base=sy0+sh*(0.55+layer*0.14);
+    for(let i=0;i<=6;i++){const px=sx0+sw*i/6;
+      ctx.lineTo(px,base-Math.abs(Math.sin(i*1.7+card.seed%7+layer))*sh*0.30*card.peak);}
+    ctx.lineTo(sx0+sw,sy0+sh);ctx.closePath();ctx.fill();}
+  ctx.fillStyle="rgba(255,255,255,.13)";
+  for(let i=0;i<3;i++){ctx.beginPath();ctx.ellipse(sx0+sw*(0.25+i*0.25),sy0+sh*(0.72+i*0.07),sw*0.34,sh*0.05,0,0,6.29);ctx.fill();}
+  ctx.fillStyle="rgba(0,0,0,.28)";ctx.beginPath();
+  ctx.ellipse(cx,sy0+sh*0.93,w*0.30,sh*0.045,0,0,6.29);ctx.fill();
+  drawBeast(card,cx,sy0+sh*0.66,sw,sh,now);
+  ctx.restore();
+  text(card.glyph,cx,y+h*0.245,w*0.30,"rgba(255,255,255,.10)","center",true);
+  if(mini){
+    text(card.rarity,x+7,y+13,Math.max(10,w*0.17),rc.color,"left",true);
+    if(card.isNew){ctx.fillStyle="#c2185b";ctx.beginPath();ctx.arc(x+w-9,y+11,7,0,6.29);ctx.fill();
+      text("N",x+w-9,y+11.5,9,"#fff","center",true);}
+    text(card.name,cx,y+h*0.62,w*0.21,"#fff","center",true);
+    text(rc.label,cx,y+h*0.78,w*0.16,rc.color,"center",true);return;}
+  /* 稀有度宝石+NEW */
+  ctx.save();ctx.translate(x+22,y+25);ctx.rotate(Math.PI/4);
+  ctx.fillStyle=rc.color;ctx.fillRect(-7,-7,14,14);
+  ctx.fillStyle="rgba(255,255,255,.65)";ctx.fillRect(-7,-7,7,7);ctx.restore();
+  text(card.rarity+" · "+rc.label,x+38,y+25,15,rc.color,"left",true);
+  if(card.isNew){ctx.fillStyle="#c2185b";rr(x+w-62,y+13,50,24,12);ctx.fill();
+    text("NEW!",x+w-37,y+26,13,"#fff","center",true);}
+  text(card.name,cx,y+h*0.53,w*0.115,"#fff","center",true);
+  text("「"+card.title+"」 "+card.era+" · "+card.region,cx,y+h*0.588,12.5,"#c9d4e6");
+  text(card.nature+" · 职司"+card.duty+" · 万灵排名 #"+card.rank,cx,y+h*0.635,12,"#9fb0c3");
+  /* 寿元条 */
+  text("寿元 "+card.age+"/"+card.life+"岁",x+18,y+h*0.672,12,"#b9c2d0","left");
+  ctx.fillStyle="#2a3242";rr(x+18,y+h*0.69,w-36,7,3.5);ctx.fill();
+  g=ctx.createLinearGradient(x,y,x+w,y);g.addColorStop(0,rc.dark);g.addColorStop(1,rc.color);
+  ctx.fillStyle=g;rr(x+18,y+h*0.69,(w-36)*Math.min(1,card.age/card.life),7,3.5);ctx.fill();
+  /* 六维雷达 */
+  const labels=["体魄","灵智","福缘","名望","气运","容貌"];
+  const rcx=x+w*0.30,rcy=y+h*0.815,RAD=w*0.155;
+  for(let ring=1;ring<=3;ring++){ctx.strokeStyle="rgba(159,176,195,.28)";ctx.lineWidth=1;ctx.beginPath();
+    for(let i=0;i<6;i++){const a=-Math.PI/2+i*Math.PI/3,px=rcx+Math.cos(a)*RAD*ring/3,py=rcy+Math.sin(a)*RAD*ring/3;
+      i?ctx.lineTo(px,py):ctx.moveTo(px,py);}ctx.closePath();ctx.stroke();}
+  ctx.beginPath();
+  card.stats.forEach((v,i)=>{const a=-Math.PI/2+i*Math.PI/3,px=rcx+Math.cos(a)*RAD*v/100,py=rcy+Math.sin(a)*RAD*v/100;
+    i?ctx.lineTo(px,py):ctx.moveTo(px,py);});
+  ctx.closePath();ctx.fillStyle=rc.color+"55";ctx.fill();ctx.strokeStyle=rc.color;ctx.lineWidth=2;ctx.stroke();
+  labels.forEach((lb,i)=>{const a=-Math.PI/2+i*Math.PI/3;
+    text(lb,x+w*0.545,y+h*0.735+i*h*0.0335,12,"#d8dfec","left");
+    text(String(card.stats[i]),x+w*0.70,y+h*0.735+i*h*0.0335,12,rc.color,"left",true);
+    ctx.fillStyle="#2a3242";rr(x+w*0.765,y+h*0.735+i*h*0.0335-3,w*0.17,6,3);ctx.fill();
+    ctx.fillStyle=rc.color;rr(x+w*0.765,y+h*0.735+i*h*0.0335-3,w*0.17*card.stats[i]/100,6,3);ctx.fill();});
+  text(card.talents.length?"天赋："+card.talents.join(" · "):"天赋：—",cx,y+h*0.945,13,"#ffd76e","center",true);
+  text("「此刻心愿："+card.wish+"」",cx,y+h*0.978,12,"#e8e2d0");
+  text("#"+card.seed.toString(36).toUpperCase(),x+w-14,y+h*0.452,9.5,"rgba(255,255,255,.55)","right");
+}
+function drawCardBack(cx,cy,w,now){
+  const h=w*1.42,x=cx-w/2,y=cy-h/2;
+  let g=ctx.createLinearGradient(x,y,x+w,y+h);
+  g.addColorStop(0,"#2b3d5c");g.addColorStop(0.5,"#16233a");g.addColorStop(1,"#2b3d5c");
+  ctx.fillStyle=g;rr(x,y,w,h,16);ctx.fill();
+  ctx.strokeStyle="#ffd76e";ctx.lineWidth=2.5;rr(x+6,y+6,w-12,h-12,12);ctx.stroke();
+  ctx.strokeStyle="rgba(255,215,110,.4)";ctx.lineWidth=1;rr(x+12,y+12,w-24,h-24,9);ctx.stroke();
+  text("灵",cx,cy-h*0.04,w*0.42,"rgba(255,215,110,.9)","center",true);
+  text("山 海 万 灵",cx,cy+h*0.24,w*0.11,"#ffd76e","center",true);
+  const sx=x+((now/7)%(w*2))-w*0.5;
+  ctx.save();rr(x,y,w,h,16);ctx.clip();
+  const sg=ctx.createLinearGradient(sx,0,sx+w*0.3,0);
+  sg.addColorStop(0,"rgba(255,255,255,0)");sg.addColorStop(0.5,"rgba(255,255,255,.16)");sg.addColorStop(1,"rgba(255,255,255,0)");
+  ctx.fillStyle=sg;ctx.fillRect(x,y,w,h);ctx.restore();
+}
+/* ---------- 卡包 ---------- */
+function packGeom(){const pw=Math.min(W*0.54,225),ph=pw*1.38;return{pw,ph,px:W*0.47-pw/2,py:H*0.265};}
+function drawPack(now,tearP){
+  const{pw,ph,px,py}=packGeom(),cx=W*0.47;
+  const shake=tearP>0&&tearP<1?Math.sin(now/28)*2.2*tearP:0;
+  ctx.save();ctx.translate(shake,0);
+  ctx.fillStyle="rgba(0,0,0,.4)";ctx.beginPath();ctx.ellipse(cx,py+ph+16,pw*0.46,13,0,0,6.29);ctx.fill();
+  let g=ctx.createLinearGradient(px,py,px+pw,py+ph);
+  g.addColorStop(0,"#3a2b5c");g.addColorStop(0.45,"#1d2a4d");g.addColorStop(1,"#123a3a");
+  ctx.fillStyle=g;rr(px,py,pw,ph,18);ctx.fill();
+  /* 锯齿封口 */
+  ctx.fillStyle="#ffd76e";
+  ctx.beginPath();ctx.moveTo(px+4,py+ph*0.13);
+  for(let i=0;i<=16;i++)ctx.lineTo(px+4+(pw-8)*i/16,py+ph*0.13+(i%2?5:-1));
+  ctx.lineTo(px+pw-4,py+ph*0.13+9);ctx.lineTo(px+4,py+ph*0.13+9);ctx.closePath();ctx.fill();
+  /* 撕开进度: 顶部翻折+裂口 */
+  if(tearP>0){
+    const tx=px+pw*tearP;
+    ctx.fillStyle="#0c1018";ctx.beginPath();
+    ctx.moveTo(px,py+ph*0.115);
+    for(let i=0;i<=20;i++){const fx=px+(tx-px)*i/20;
+      ctx.lineTo(fx,py+ph*0.115+Math.sin(i*2.7)*4+tearP*7);}
+    ctx.lineTo(tx,py+ph*0.20);ctx.lineTo(px,py+ph*0.20);ctx.closePath();ctx.fill();
+    ctx.save();ctx.translate(tx,py+ph*0.12);ctx.rotate(-tearP*0.9);
+    ctx.fillStyle="#4a3a75";rr(-pw*0.16,-ph*0.085,pw*0.17,ph*0.085,8);ctx.fill();ctx.restore();
+    ctx.fillStyle="#fff";ctx.beginPath();ctx.arc(tx,py+ph*0.13,4.5,0,6.29);ctx.fill();
+  }
+  ctx.strokeStyle="#ffd76e";ctx.lineWidth=2.5;rr(px,py,pw,ph,18);ctx.stroke();
+  ctx.strokeStyle="rgba(255,215,110,.35)";ctx.lineWidth=1;rr(px+8,py+8,pw-16,ph-16,13);ctx.stroke();
+  text("灵",cx,py+ph*0.40,pw*0.44,"rgba(255,215,110,.95)","center",true);
+  text("万 灵 包",cx,py+ph*0.63,32,"#ffd76e","center",true);
+  text(tearP>0?"撕——":"横划封口撕开它",cx,py+ph*0.73,14.5,"#e8e2d0");
+  text("全免费 · 无付费抽卡 · 概率明示",cx,py+ph*0.85,12,"#9fb0c3");
+  const sx=px+((now/6)%(pw*2.4))-pw*0.7;
+  ctx.save();rr(px,py,pw,ph,18);ctx.clip();
+  const sg=ctx.createLinearGradient(sx,0,sx+pw*0.32,0);
+  sg.addColorStop(0,"rgba(255,255,255,0)");sg.addColorStop(0.5,"rgba(255,255,255,.18)");sg.addColorStop(1,"rgba(255,255,255,0)");
+  ctx.fillStyle=sg;ctx.fillRect(px,py,pw,ph);ctx.restore();
+  ctx.restore();
+}
+/* ---------- 撕包流程 ---------- */
+function startTear(ten){
+  tearAnim={ten:!!ten,progress:0,phase:"tear",t0:performance.now(),card:null,cards:null,flipT:0};
+  view="tear";sfx.click();
+}
+function finishTear(now){
+  const a=tearAnim;if(!a||a.phase!=="tear")return;
+  a.phase="reveal";a.flipT=now;sfx.tear();
+  if(a.ten){save.tenCount++;persist();a.cards=Array.from({length:10},()=>drawOne("ten"));
+    tenResults=a.cards;tenFlip=a.cards.map(()=>0);}
+  else{a.card=drawOne("single");current=a.card;}
+  const best=a.ten?a.cards.reduce((m,c)=>RARITIES.findIndex(r=>r.k===c.rarity)>RARITIES.findIndex(r=>r.k===m.rarity)?c:m,a.cards[0]):a.card;
+  flashColor=RAR[best.rarity].color;
+  flash=(best.rarity==="SSR"||best.rarity==="UR")?1:best.rarity==="SR"?0.55:0.25;
+  burst(W*0.47,H*0.42,flashColor,best.rarity==="N"?18:46,best.rarity==="SSR"||best.rarity==="UR"?5:3.2);
+  setTimeout(()=>sfx.sting(best.rarity),260);
+  if(navigator.vibrate&&(best.rarity==="SSR"||best.rarity==="UR"))navigator.vibrate([60,40,90]);
+}
+/* ---------- 主绘制 ---------- */
+function draw(now){
+  buttons.length=0;
+  const g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,"#16202f");g.addColorStop(1,"#0a0e16");
+  ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+  /* 背景星尘 */
+  const br=rng(12345);ctx.fillStyle="rgba(255,255,255,.5)";
+  for(let i=0;i<50;i++){ctx.globalAlpha=0.12+br()*0.4;ctx.fillRect(br()*W,br()*H,1.6,1.6);}
+  ctx.globalAlpha=1;
+  const safeB=H*0.80,cx=W*0.47;
+  /* 顶栏: 等级/经验/静音 */
+  text("Lv."+level(),18,26,16,"#ffd76e","left",true);
+  ctx.fillStyle="#2a3242";rr(64,21,90,9,4.5);ctx.fill();
+  const lvExp=(level()-1)*(level()-1)*60,nextExp=level()*level()*60;
+  ctx.fillStyle="#ffd76e";rr(64,21,90*Math.min(1,(save.exp-lvExp)/(nextExp-lvExp)),9,4.5);ctx.fill();
+  btn(W*0.70,10,52,34,save.muted?"🔇":"🔊",()=>{save.muted=!save.muted;persist();if(!save.muted)sfx.pop();},"#33415c");
+  if(view==="home"){
+    text("山 海 万 灵",cx,H*0.085,42,"#ffd76e","center",true);
+    text("从万灵中抽一只属于你的",cx,H*0.132,17,"#e8e2d0");
+    text("已抽 "+save.draws+" 次 · 图鉴 "+Object.keys(save.dex).length+" 种 · 灵尘 "+save.dust+" · 成就 "+Object.keys(save.ach).length+"/"+ACH.length,cx,H*0.168,13.5,"#9fb0c3");
+    text("SSR保底 "+save.sinceSSR+"/90（50抽起递增，90必出）",cx,H*0.198,12.5,"#7d8aa0");
+    drawPack(now,0);
+    const{pw,ph,py}=packGeom(),bw=Math.min(W*0.34,150),bh=52;
+    const by=Math.min(py+ph+22,safeB-bh-58);
+    btn(cx-bw-8,by,bw,bh,"撕一包",()=>startTear(false),"#b7791f");
+    btn(cx+8,by,bw,bh,"十连抽",()=>startTear(true),"#1f6f4a");
+    const bw3=Math.min(W*0.215,96);
+    btn(cx-bw3*1.5-8,by+bh+10,bw3,42,"图鉴",()=>{view="dex";sfx.click();},"#33415c");
+    btn(cx-bw3/2,by+bh+10,bw3,42,"成就",()=>{view="ach";sfx.click();},"#33415c");
+    btn(cx+bw3/2+8,by+bh+10,bw3,42,"记录",()=>{view="log";sfx.click();},"#33415c");
+    btn(cx-bw3/2,by+bh+58,bw3,36,"概率",()=>{view="odds";sfx.click();},"#26334d");
+  }else if(view==="tear"&&tearAnim){
+    const a=tearAnim;
+    if(a.phase==="tear"){
+      text(a.ten?"十连万灵包":"万灵包",cx,H*0.10,30,"#ffd76e","center",true);
+      text("按住卡包，横划撕开封口",cx,H*0.15,16,"#e8e2d0");
+      drawPack(now,a.progress);
+      const{pw,ph,py}=packGeom();
+      ctx.fillStyle="#2a3242";rr(cx-pw/2,py+ph+24,pw,8,4);ctx.fill();
+      ctx.fillStyle="#ffd76e";rr(cx-pw/2,py+ph+24,pw*a.progress,8,4);ctx.fill();
+      btn(cx-75,safeB-52,150,48,"直接撕开",()=>{a.progress=1;finishTear(now);},"#b7791f");
+    }else{
+      const p=Math.min(1,(now-a.flipT)/750),ease=1-Math.pow(1-p,3);
+      if(a.ten){
+        text("十连结果",cx,H*0.065,26,"#ffd76e","center",true);
+        text("点卡翻开 · 已翻 "+tenFlip.filter(v=>v>0).length+"/10",cx,H*0.105,13.5,"#9fb0c3");
+        a.cards.forEach((c,i)=>{const col=i%5,row=(i/5)|0;
+          const ccx=W*0.105+col*W*0.152,ccy=H*0.27+row*H*0.21,cw=W*0.145;
+          const fp=tenFlip[i]?Math.min(1,(now-tenFlip[i])/420):0;
+          const flipE=fp<0.5?fp*2:(fp-0.5)*2;
+          ctx.save();ctx.translate(ccx,ccy);ctx.scale(Math.max(0.06,Math.abs(1-flipE*2)*0+ (fp===0?1:Math.abs(Math.cos(fp*Math.PI)))),1);
+          ctx.translate(-ccx,-ccy);
+          if(fp<0.5)drawCardBack(ccx,ccy,cw,now);else drawCard(c,ccx,ccy,cw,now,true);
+          ctx.restore();
+          buttons.push({x:ccx-cw/2,y:ccy-cw*0.71,w:cw,h:cw*1.42,fn:()=>{
+            if(!tenFlip[i]){tenFlip[i]=performance.now();sfx.flip();
+              setTimeout(()=>sfx.sting(c.rarity),200);
+              if(c.rarity==="SR"||c.rarity==="SSR"||c.rarity==="UR")burst(ccx,ccy,RAR[c.rarity].color,26,3);}}});
+        });
+        const bw=Math.min(W*0.34,150);
+        btn(cx-bw-8,safeB-54,bw,50,"全部翻开",()=>{
+          tenFlip=tenFlip.map((v,i)=>v||performance.now()+i*130);sfx.flip();},"#b7791f");
+        btn(cx+8,safeB-54,bw,50,"回主页",()=>{view="home";tearAnim=null;sfx.click();},"#33415c");
+      }else{
+        /* 光柱 */
+        if(ease>0.25){ctx.save();ctx.globalAlpha=(ease-0.25)*0.5;
+          const lg=ctx.createLinearGradient(cx,0,cx,H*0.8);
+          lg.addColorStop(0,flashColor);lg.addColorStop(1,"rgba(0,0,0,0)");
+          ctx.fillStyle=lg;ctx.beginPath();
+          ctx.moveTo(cx-26,0);ctx.lineTo(cx+26,0);ctx.lineTo(cx+W*0.34,H*0.8);ctx.lineTo(cx-W*0.34,H*0.8);
+          ctx.closePath();ctx.fill();ctx.restore();}
+        const cardY=H*0.40+(1-ease)*H*0.16,scaleX=Math.abs(Math.cos(Math.min(1,p*1.15)*Math.PI));
+        ctx.save();ctx.translate(cx,cardY);ctx.scale(Math.max(0.05,scaleX)*(0.85+0.15*ease),0.85+0.15*ease);
+        ctx.translate(-cx,-cardY);
+        if(p<0.42)drawCardBack(cx,cardY,Math.min(W*0.72,320),now);
+        else drawCard(a.card,cx,cardY,Math.min(W*0.72,320),now,false);
+        ctx.restore();
+        if(p>=1){const bw=Math.min(W*0.34,150);
+          btn(cx-bw-8,safeB-54,bw,50,"再撕一包",()=>startTear(false),"#b7791f");
+          btn(cx+8,safeB-54,bw,50,"回主页",()=>{view="home";tearAnim=null;sfx.click();},"#33415c");}
+      }
+    }
+  }else if(view==="dex"){
+    const keys=Object.keys(save.dex);
+    text("万灵图鉴 "+keys.length+" 种",cx,H*0.07,26,"#ffd76e","center",true);
+    if(!keys.length)text("还没有收集，去撕一包吧",cx,H*0.3,15,"#b9c2d0");
+    keys.slice(-24).forEach((k,i)=>{const[name,rarity]=k.split("|");
+      const card=makeCard(save.dex[k],rarity);
+      const col=i%4,row=(i/4)|0;
+      drawCard(card,W*0.115+col*W*0.195,H*0.205+row*H*0.155,W*0.175,now,true);});
+    if(keys.length>24)text("仅显示最近24种，共"+keys.length+"种",cx,H*0.735,12.5,"#7d8aa0");
+    btn(cx-75,safeB-54,150,50,"回主页",()=>{view="home";sfx.click();},"#33415c");
+  }else if(view==="ach"){
+    text("成就奖杯 "+Object.keys(save.ach).length+"/"+ACH.length,cx,H*0.065,26,"#ffd76e","center",true);
+    text("Lv."+level()+" · 经验 "+save.exp,cx,H*0.105,14,"#9fb0c3");
+    ACH.forEach(([id,name,desc],i)=>{const col=i%2,row=(i/2)|0;
+      const ax=W*0.055+col*W*0.385,ay=H*0.145+row*H*0.047,aw=W*0.365,ah=H*0.041;
+      const done=!!save.ach[id];
+      ctx.fillStyle=done?"rgba(183,121,31,.28)":"rgba(42,50,66,.55)";rr(ax,ay,aw,ah,9);ctx.fill();
+      ctx.strokeStyle=done?"#ffd76e":"rgba(125,138,160,.4)";ctx.lineWidth=1;rr(ax,ay,aw,ah,9);ctx.stroke();
+      text(done?"🏆":"🔒",ax+17,ay+ah/2,14,"#fff");
+      text(name,ax+34,ay+ah*0.34,12.5,done?"#ffd76e":"#8b97a9","left",true);
+      text(desc,ax+34,ay+ah*0.72,10.5,"#7d8aa0","left");});
+    btn(cx-75,safeB-54,150,50,"回主页",()=>{view="home";sfx.click();},"#33415c");
+  }else if(view==="log"){
+    text("抽卡记录（每抽必记）",cx,H*0.07,24,"#ffd76e","center",true);
+    text("总抽 "+save.draws+" · N "+save.counts.N+" R "+save.counts.R+" SR "+save.counts.SR+" SSR "+save.counts.SSR+" UR "+save.counts.UR,cx,H*0.115,14,"#b9c2d0");
+    save.log.slice(0,14).forEach((e,i)=>{const d=new Date(e.t);
+      text((save.draws-i)+". "+e.rarity+" "+e.name+(e.isNew?" NEW":"")+" · "+(e.pack==="ten"?"十连":"单抽")+" · "+
+        (d.getMonth()+1)+"/"+d.getDate()+" "+String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0"),
+        W*0.08,H*0.16+i*H*0.038,14,RAR[e.rarity].color,"left");});
+    if(!save.log.length)text("还没有抽卡记录，去撕一包吧",cx,H*0.3,15,"#b9c2d0");
+    btn(cx-75,safeB-54,150,50,"回主页",()=>{view="home";sfx.click();},"#33415c");
+  }else if(view==="odds"){
+    text("概率说明",cx,H*0.09,26,"#ffd76e","center",true);
+    RARITIES.slice().reverse().forEach((r,i)=>{
+      text(r.k+" "+r.label+"　"+(r.p*100).toFixed(r.p<0.001?3:2)+"%",cx,H*0.20+i*H*0.06,17,r.color,"center",true);});
+    text("50抽未出SSR起概率递增，90抽必出SSR或UR",cx,H*0.55,14,"#e8e2d0");
+    text("重复卡自动转灵尘 · 全免费无付费",cx,H*0.60,14,"#b9c2d0");
+    btn(cx-75,safeB-54,150,50,"回主页",()=>{view="home";sfx.click();},"#33415c");
+  }
+  stepParticles();
+  if(flash>0){ctx.fillStyle=flashColor+Math.round(flash*90).toString(16).padStart(2,"0");
+    ctx.fillRect(0,0,W,H);flash=Math.max(0,flash-0.022);}
+  /* 成就toast */
+  toasts=toasts.filter(t=>t.until>now);
+  toasts.slice(0,2).forEach((t,i)=>{
+    const tw=Math.min(W*0.74,330),tx=cx-tw/2,ty=H*0.845+i*46;
+    ctx.fillStyle="rgba(20,26,40,.94)";rr(tx,ty,tw,38,19);ctx.fill();
+    ctx.strokeStyle="#ffd76e";ctx.lineWidth=1.5;rr(tx,ty,tw,38,19);ctx.stroke();
+    text(t.text,cx,ty+20,13.5,"#ffd76e","center",true);});
+  requestAnimationFrame(draw);
+}
+requestAnimationFrame(draw);
+/* ---------- 输入: 按钮 + 跟手撕包 ---------- */
+let drag=null;
+cv.addEventListener('pointerdown',e=>{
+  const b=buttons.find(b=>e.clientX>=b.x&&e.clientX<=b.x+b.w&&e.clientY>=b.y&&e.clientY<=b.y+b.h);
+  if(b){b.fn();return;}
+  if(view==="tear"&&tearAnim&&tearAnim.phase==="tear"){
+    const{pw,ph,px,py}=packGeom();
+    if(e.clientX>=px-10&&e.clientX<=px+pw+10&&e.clientY>=py-10&&e.clientY<=py+ph*0.45){
+      drag={x0:e.clientX,p0:tearAnim.progress};sfx.pop();}
+  }
+});
+cv.addEventListener('pointermove',e=>{
+  if(!drag||!tearAnim||tearAnim.phase!=="tear")return;
+  const{pw}=packGeom();
+  tearAnim.progress=Math.max(0,Math.min(1,drag.p0+(e.clientX-drag.x0)/(pw*0.85)));
+  if(tearAnim.progress>=1){drag=null;finishTear(performance.now());}
+});
+addEventListener('pointerup',()=>{
+  if(drag&&tearAnim&&tearAnim.phase==="tear"&&tearAnim.progress>0.55){
+    tearAnim.progress=1;finishTear(performance.now());}
+  drag=null;});
+</script></body></html>
