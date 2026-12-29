@@ -1150,6 +1150,49 @@ function motifParticles(card,cx,cy,w,h,now,mini){const t=tierOf(card);if(t<1)ret
     else if(ef.kind==="spark"){ctx.fillRect(px-sz,py-0.7,sz*2,1.4);ctx.fillRect(px-0.7,py-sz,1.4,sz*2);}
     else{ctx.beginPath();ctx.arc(px,py,sz*0.55,0,6.29);ctx.fill();}}
   ctx.restore();ctx.globalAlpha=1;}
+
+/* 卡内生态动起来(Yi 2026-12-29): 图内活环境——五行粒子在画里流动(木叶飘/水泡升/火星窜/金芒闪/土尘沉)
+   + 栖息地天气(雨丝/海浪/雪花/星夜/雾带横移), 确定性种子循环, 不遮主体面部(小粒低透明) */
+function ecoAnim(card,x,y,w,h,now){
+  const ef=elemFx(card),hab=(ART[card.name]||{}).hab||"",r=rng(card.seed^0xEC01);
+  ctx.save();ctx.beginPath();ctx.rect(x,y,w,h);ctx.clip();
+  /* 雾带横移: 两条柔雾在画面下部缓缓漂 */
+  for(let i=0;i<2;i++){const my=y+h*(0.74+i*0.13),mx=x+((now/(26+i*9)+i*w*0.55)%(w*1.7))-w*0.35;
+    const mg=ctx.createRadialGradient(mx,my,4,mx,my,w*0.42);
+    mg.addColorStop(0,"rgba(255,255,255,.16)");mg.addColorStop(1,"rgba(255,255,255,0)");
+    ctx.fillStyle=mg;ctx.beginPath();ctx.ellipse(mx,my,w*0.42,h*0.07,0,0,6.29);ctx.fill();}
+  /* 海浪: 底部两道波纹横向流动 */
+  if(hab==="sea"){ctx.strokeStyle="rgba(190,235,255,.5)";ctx.lineWidth=1.6;
+    for(let row=0;row<2;row++){ctx.beginPath();
+      for(let px=0;px<=w;px+=8){const py=y+h*(0.90+row*0.045)+Math.sin(px/26+now/420+row*1.7)*3;
+        px?ctx.lineTo(x+px,py):ctx.moveTo(x+px,py);}ctx.stroke();}}
+  const n=26;
+  for(let i=0;i<n;i++){const u=r(),ph=r(),sp=0.6+r()*0.9,sz=2.6+r()*4;
+    const cyc=(now/(5200/sp)+ph)%1; /* 0..1 循环 */
+    let px=x+u*w+Math.sin(now/640+ph*6.28)*7,py,alpha=0.5+0.45*Math.sin(cyc*Math.PI);
+    const fall=ef.kind==="leaf"||ef.kind==="drop"||hab==="snow"||hab==="rain";
+    const rise=ef.kind==="ember"||(ef.kind==="drop"&&hab==="sea");
+    if(hab==="rain"){ /* 雨丝斜落 */
+      py=y+((cyc*1.15)%1)*h;px+=cyc*14;
+      ctx.globalAlpha=alpha*0.8;ctx.strokeStyle="rgba(200,235,255,.85)";ctx.lineWidth=1.2;
+      ctx.beginPath();ctx.moveTo(px,py);ctx.lineTo(px-3,py+11);ctx.stroke();continue;}
+    if(rise)py=y+h-cyc*h*0.92;
+    else if(fall)py=y+cyc*h*0.94;
+    else py=y+(0.12+u*0.76)*h+Math.sin(now/760+ph*6.28)*6;
+    ctx.globalAlpha=alpha;
+    if(hab==="night"&&i%2===0){ /* 星夜闪烁 */
+      ctx.fillStyle="#FFF3CF";const tw=0.5+0.5*Math.sin(now/300+ph*9);
+      ctx.globalAlpha=alpha*tw;ctx.fillRect(px-sz,py-0.7,sz*2,1.4);ctx.fillRect(px-0.7,py-sz,1.4,sz*2);continue;}
+    ctx.fillStyle=i%3===0?ef.c2:ef.c;
+    if(ef.kind==="leaf"){ctx.save();ctx.translate(px,py);ctx.rotate(now/520+ph*6.28);
+      ctx.beginPath();ctx.ellipse(0,0,sz,sz*0.45,0,0,6.29);ctx.fill();ctx.restore();}
+    else if(ef.kind==="drop"&&hab==="sea"){ctx.strokeStyle="rgba(210,245,255,.9)";ctx.lineWidth=1.1;
+      ctx.beginPath();ctx.arc(px,py,sz*0.8,0,6.29);ctx.stroke();}
+    else if(ef.kind==="drop"){ctx.beginPath();ctx.ellipse(px,py,sz*0.5,sz*0.9,0,0,6.29);ctx.fill();}
+    else if(ef.kind==="spark"){const tw=0.4+0.6*Math.abs(Math.sin(now/280+ph*8));ctx.globalAlpha=alpha*tw;
+      ctx.fillRect(px-sz,py-0.7,sz*2,1.4);ctx.fillRect(px-0.7,py-sz,1.4,sz*2);}
+    else{ctx.beginPath();ctx.arc(px,py,sz*0.55,0,6.29);ctx.fill();}}
+  ctx.restore();ctx.globalAlpha=1;}
 /* 星级小而精: 五颗小四角星, 亮几颗是几星; 1星哑金单亮, 逐星渐亮, 满星白金+微光环绕一颗小卫星 */
 function starPips(cx,cy,st,unit,now,align){const gap=unit*2.35,total=gap*4;
   const x0=align==="right"?cx-total:(align==="left"?cx:cx-total/2);
@@ -1234,7 +1277,7 @@ function drawCard(card,cx,cy,w,now,mini){
   ctx.save();rr(x,y,w,h,16);ctx.clip();
   const kb=hero?10+7*Math.sin(now/2600+card.seed%9):0;
   drawPixelArt(card,ax-kb/2,ay-kb*0.3,aw+kb,ah+kb*0.6,now);
-  if(hero)motifParticles(card,cx,ay+ah/2,aw*0.92,ah*0.9,now,false);
+  if(hero){motifParticles(card,cx,ay+ah/2,aw*0.92,ah*0.9,now,false);ecoAnim(card,ax,ay,aw,ah,now);}
   const fade=ctx.createLinearGradient(0,ay+ah-44*u,0,ay+ah);
   fade.addColorStop(0,"rgba(0,0,0,0)");fade.addColorStop(1,TINT[1]);
   ctx.fillStyle=fade;ctx.fillRect(ax,ay+ah-44*u,aw,44*u);
@@ -1677,6 +1720,7 @@ function drawStory(now){
   drawPixelArt(card,x+4-kb2/2+pan,artY-kb2*0.35,cw-8+kb2,artDrawH+kb2*0.7,now);
   if(tier>=1)drawHolo(card,x+4,artY,cw-8,artDrawH,now);
   motifParticles(card,cx,artY+artDrawH/2,cw*0.9,artDrawH*0.92,now,false);
+  ecoAnim(card,x+4,artY,cw-8,artDrawH,now);
   const fade2=ctx.createLinearGradient(0,artY+artDrawH-118,0,artY+artDrawH);
   fade2.addColorStop(0,"rgba(16,24,39,0)");fade2.addColorStop(0.62,"rgba(16,24,39,.72)");fade2.addColorStop(1,"#101827");
   ctx.fillStyle=fade2;ctx.fillRect(x+4,artY+artDrawH-118,cw-8,118);
@@ -1753,6 +1797,10 @@ function drawStory(now){
     text(cul[0]+" · 象征"+cul[1],cx,py+62,12,"#7A7260");
     wrapText(story,px+22,py+96,pw-44,15,"#33302A",25,"left");
     text("典故为通俗演绎 · 出自中华典籍",cx,py+ph-54,10.5,"#7d8aa0");
+    text("✕",px+pw-24,py+30,16,"#7A7260","center",true);
+    /* 合不上根源: 浮层下典故框/合成/底钮先注册命中优先截胡. 打开时清空底层按钮, 全屏点任意处合上 */
+    buttons.length=0;
+    buttons.push({x:0,y:0,w:W,h:H,fn:()=>{storyExpand=false;sfx.click();}});
     btn(cx-70,py+ph-44,140,36,"合上",()=>{storyExpand=false;sfx.click();},"#33415c");
   }
 }
