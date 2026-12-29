@@ -121,7 +121,8 @@ function nextThresh(c){const tot=growthTotal(c);
    阶梯验算(资质中位): N1星198/D -> R5星432/B -> SR5星628/A ~= SSR1星636/A(养成能追平原生, 生态闭环)
    -> SSR5星864/SS -> UR1星828/S -> UR5星1127/SSS. 战力=六维和+等阶x90+(星-1)x40. */
 function effStats(c){const t=effTier(c),st=starOf(c),g=growthOf(c);
- const base=[18,36,58,84,112][t],span=[30,34,38,44,52][t];
+ const _hb=(typeof HISTORICAL!=="undefined"&&HISTORICAL.has(c.name))?14:0;
+ const base=[18,36,58,84,112][t]+_hb,span=[30,34,38,44,52][t];
  const nb={N:18,R:34,SR:52,SSR:68,UR:80}[c.rarity]||18,mult=1+(st-1)*0.09;
  return c.stats.map((v,i)=>{const apt=Math.max(0,Math.min(1.15,(v-nb)/30));
    return Math.round((base+apt*span)*mult+g[i]);});}
@@ -181,6 +182,10 @@ const GEN_ROLES={sanguo:["蜀汉校尉","蜀汉谋士","曹魏校尉","曹魏谋
  xianshi:["外卖骑手","程序员","教师","护士","消防员","地铁司机","早餐摊主","菜场摊主","快递员","保安","清洁工","建筑工人","农民","渔民","司机","厨师","理发师","修车师傅","图书管理员","志愿者"],
  minguo:["黄包车夫","报社记者","学堂先生","梨园武生","镖局镖师","江湖女侠","茶馆掌柜","裁缝","鞋匠","邮差","电车司机","照相馆师傅","药铺伙计","戏班琴师","码头工人","私塾学生","银行职员","印刷工","守夜人","卖花姑娘"]};
 function worldArchetypes(wid){return SPECIES.map(v=>v[0]).filter(n=>WORLD_OF_NAME[n]===wid);}
+/* 历史真实人物真名不改(Yi 2026-12-29): 三国20+民国12真名固定, 变体只加场景称号区分;
+   只有自己生成的虚构人物(现实职业/民国市井)才随机命名. 历史人物数值高: 属性下限抬高. */
+const HISTORICAL=new Set(["诸葛亮","关羽","曹操","司马懿","孙权","周瑜","吕布","貂蝉","刘备","张飞","赵云","黄月英","郭嘉","华佗","陆逊","甘宁","荀彧","典韦","马超","小乔","梅兰芳","鲁迅","林徽因","梁思成","张大千","齐白石","阮玲玉","蔡元培","徐志摩","胡蝶","叶问","郁达夫"]);
+const HIST_SCENES={sanguo:["桃园结义","赤壁鏖战","长坂坡前","江东水寨","许都城下","荆州城头","五丈原前","白帝城中","官渡战场","夷陵火起","汉中军帐","洛阳宫阙","襄阳城外","合肥城下","潼关道上","葭萌关前","定军山下","麦城夜雨","乌林江畔","铜雀台上"],minguo:["十里洋场","北平胡同","外滩夜色","梨园后台","学堂窗前","报馆灯下","黄浦江畔","法租界街角","茶馆二楼","火车站台","弄堂深处","书局门前","戏院包厢","大学讲堂","江边码头","老城墙下","新式学堂","画室窗边","电车叮当","石库门里"]};
 function genIdentity(wid,idx){
   idx=((idx%POOL_PER_WORLD)+POOL_PER_WORLD)%POOL_PER_WORLD;
   const arch=worldArchetypes(wid),base=arch[idx%arch.length],cyc=Math.floor(idx/arch.length);
@@ -188,6 +193,10 @@ function genIdentity(wid,idx){
   if(wid==="shanhai"){
     const a=GEN_EPITHET_A[cyc%GEN_EPITHET_A.length],b=GEN_EPITHET_B[Math.floor(cyc/GEN_EPITHET_A.length)%GEN_EPITHET_B.length];
     vname=a+b+"·"+base;vrole=(PERSON[base]||[base,base])[1]+" · "+a;
+  }else if(HISTORICAL.has(base)){
+    const scenes=HIST_SCENES[wid]||HIST_SCENES.sanguo;
+    vname=(PERSON[base]||[base])[0];
+    vrole=(PERSON[base]||[base,base])[1]+" · "+scenes[cyc%scenes.length];
   }else{
     const off={sanguo:0,xianshi:137,minguo:271}[wid]||0,ni=idx+off*7919;
     const sn=GEN_SURNAMES[ni%GEN_SURNAMES.length],gn=GEN_GIVEN[Math.floor(ni/GEN_SURNAMES.length)%GEN_GIVEN.length];
@@ -300,7 +309,7 @@ function makeCard(seed,rarity,pool,forceName){
   const r=rng(seed),pick=a=>a[Math.floor(r()*a.length)];
   const _pn=forceName||(pool&&pool.length?pick(pool):null);const sp=(_pn?SPECIES.find(x=>x[0]===_pn):pick(SPECIES))||SPECIES[0];
   const RBASE={N:18,R:34,SR:52,SSR:68,UR:80}[rarity]||18;
-  const stats=Array.from({length:6},()=>Math.min(120,RBASE+Math.round(r()*30)));
+  const _hist=(typeof HISTORICAL!=="undefined"&&HISTORICAL.has(sp[0]));const stats=Array.from({length:6},()=>Math.min(120,RBASE+(_hist?18:0)+Math.round(r()*(_hist?22:30))));
   const _isMyth=(WORLD_OF_NAME[sp[0]]||"shanhai")==="shanhai";
   const age=_isMyth?Math.floor(r()*900)+1:18+Math.floor(r()*52);
   const life=_isMyth?age+Math.floor(r()*600)+10:age+15+Math.floor(r()*45);
