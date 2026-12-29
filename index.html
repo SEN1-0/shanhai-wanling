@@ -46,15 +46,26 @@ Object.assign(ULT,{"诸葛亮":"诸葛亮·草船借箭","关羽":"关羽·青�
 "夜班护士":"沈静宜·守夜天使","消防员":"赵向阳·逆行者","早餐摊主":"刘桂香·第一笼包子","菜场摊主":"王秀兰·新鲜直达",
 "沪上歌女":"沈玉兰·夜上海","黄包车夫":"李阿根·跑赢清晨","京剧武生":"韩小楼·满堂彩","说书先生":"吴敬堂·醒木惊堂",
 "镖局镖师":"雷震山·镖在人在","江湖女侠":"柳如霜·剑走江湖","学堂少女":"方小满·新世界","报社记者":"陆文渊·头版头条"});
-function powerOf(c){return (typeof totalOf==="function")?totalOf(c):c.stats.reduce((a,b)=>a+b,0);} /* 战力=总分(学100抽总分大字) */
+function powerOf(c){return (typeof totalOf==="function")?totalOf(c):c.stats.reduce((a,b)=>a+b,0);} /* 卡值=总分(学100抽卡值大字) */
 function tierOf(c){return {N:0,R:1,SR:2,SSR:3,UR:4}[(typeof effRarity==="function")?effRarity(c):c.rarity]||0;}
 const RARITIES=[
  {k:"N",p:0.793,color:"#aeb8c4",dark:"#5c6675",label:"凡灵"},
  {k:"R",p:0.198,color:"#4da3ff",dark:"#1d5fa8",label:"灵兽"},
  {k:"SR",p:0.0079,color:"#c084ff",dark:"#7b3fd4",label:"珍兽"},
  {k:"SSR",p:0.0004,color:"#ffb400",dark:"#b7791f",label:"神兽"},
- {k:"UR",p:0.00002,color:"#ff5da2",dark:"#c2185b",label:"上古神祇"}];
+ {k:"UR",p:0.00002,color:"#ff5da2",dark:"#7c3aed",label:"上古神祇"}];
 const RAR=Object.fromEntries(RARITIES.map(r=>[r.k,r]));
+/* 稀有色对标100抽(Yi 2026-12-30): SR=紫/SSR=金/UR=七彩, 各档独一色系不串色; N灰R蓝克制.
+   rarPaint: 任意矩形/文字的档位渐变(UR七彩随时间流动); rarStops: 纯色系色阶 */
+const RAINBOW=["#ff4d6d","#ff8a3c","#ffd60a","#4ade80","#38bdf8","#818cf8","#e879f9"];
+function rarStops(k){return {N:["#c3ccd8","#8b97a9","#5c6675"],R:["#9fd0ff","#4da3ff","#1d5fa8"],
+ SR:["#e9d5ff","#c084ff","#9333ea","#581c87"],SSR:["#fff3cf","#ffd76e","#ffb400","#92600a"],
+ UR:RAINBOW}[k]||["#ccc","#999"];}
+function rarPaint(k,x,y,w,h,now){const g=ctx.createLinearGradient(x,y,x+w,y+h),st=rarStops(k);
+ const shift=k==="UR"?((now||0)/2600)%1:0;
+ st.forEach((c,i)=>{let t=st.length===1?0:i/(st.length-1);if(k==="UR")t=(t+shift)%1;g.addColorStop(t,c);});
+ if(k==="UR")g.addColorStop(1,RAINBOW[Math.floor(shift*7)%7]);return g;}
+function rarText(k,x,y,w,now){return rarPaint(k,x-w/2,y-10,w,20,now);}
 const WORLD_RAR_LABEL={shanhai:{N:"凡灵",R:"灵兽",SR:"珍兽",SSR:"神兽",UR:"上古神祇"},
  sanguo:{N:"凡人",R:"英杰",SR:"名将",SSR:"国士",UR:"天命之人"},
  xianshi:{N:"路人",R:"能手",SR:"高手",SSR:"大神",UR:"人间传说"},
@@ -92,7 +103,7 @@ migrateCopies();
 /* ---------- 属性加点分化 v1.3 (Yi 2026-12-29: 学100抽录屏, 总点达阈值升SSR/解锁特性) ----------
    每抽+2属性点, 重复卡额外+N3/R6/SR15/SSR40/UR100; 点数全局池, 自由分配到任意灵兽六维(单维上限+40, 可重置返还).
    分化: 主修维占比>=35%且总点>=20 出流派称号; 总点阈值 12升R/30升SR/60升SSR/110升UR(只升不降, 原生高稀有不被拉低),
-   12/30/60 按主修维解锁特性一/二/三阶, 60起解锁专属神通. 有效稀有度驱动卡框/闪/音效/战力. */
+   12/30/60 按主修维解锁特性一/二/三阶, 60起解锁专属神通. 有效稀有度驱动卡框/闪/音效/卡值. */
 const STAT_LABELS=["体魄","灵智","福缘","名望","气运","容貌"];
 const GROWTH_THRESH=[{pts:12,tier:1},{pts:30,tier:2},{pts:60,tier:3},{pts:110,tier:4}];
 const TRAITS=[["金刚不坏","通晓典籍","福星高照","名动山海","气运加身","倾国倾城"],
@@ -114,13 +125,13 @@ function nextThresh(c){const tot=growthTotal(c);
  for(const pts of[12,30,60])if(tot<pts)return{pts};return null;} /* 下一特性门槛, 非升阶 */
 /* ---------- 属性评级 v1.5 (Yi 2026-12-29: SSR五星属性就这么一点? 逻辑不通, 学100抽评级) ----------
    旧逻辑病: 六维只显示原生底数(SSR 68-98), 星级只在卡面+4%/星, 典故页不算星, 等阶不进量级 -> 神兽五星看着像凡灵.
-   新评级三层, 全站统一 effStats 一处算, 卡面/典故雷达/加点页/战力/分享图同源:
+   新评级三层, 全站统一 effStats 一处算, 卡面/典故雷达/加点页/卡值/分享图同源:
    ①等阶定量级: 有效稀有度底座 N18/R36/SR58/SSR84/UR112, 天赋资质(原生 roll 在本档的位置)决定档内高低;
    ②星级定阶段: 每星全维+9%, 5星神话体 x1.36; ③加点定分化: 主修维额外+点数, 总点升阶后量级整体跃升.
    阶梯验算(资质中位): N1星198/D -> R5星432/B -> SR5星628/A ~= SSR1星636/A(养成能追平原生, 生态闭环)
-   -> SSR5星864/SS -> UR1星828/S -> UR5星1127/SSS. 战力=六维和+等阶x90+(星-1)x40. */
+   -> SSR5星864/SS -> UR1星828/S -> UR5星1127/SSS. 卡值=六维和+等阶x90+(星-1)x40. */
 /* 数值预算制(学100抽, Yi: 数值不是乱堆, 什么数值什么等级):
-   ①等阶定总分预算: N150-210/R240-320/SR360-470/SSR520-650/UR680-840, 历史人物+8%;
+   ①等阶定卡值预算: N150-210/R240-320/SR360-470/SSR520-650/UR680-840, 历史人物+8%;
    ②天赋roll定档内位置(天赋独立于等阶, 白板也有故事); ③原型画像定六维分布(主修高/弱项低, 不是六维乱堆);
    ④星级每星全维+9%, 加点只加主修分化. 总分=六维和, 评级按总分: E<180 D180 C260 B360 A500 S650 SS800 SSS950. */
 const STAT_BUDGET={N:[150,210],R:[240,320],SR:[360,470],SSR:[520,650],UR:[680,840]};
@@ -176,7 +187,7 @@ function allocStat(c,i,n){save.growth=save.growth||{};const g=growthOf(c).slice(
  const beforeT=traitsOf(c).length;g[i]+=can;save.growth[cardId(c)]=g;save.attrPts-=can;persist();
  const afterT=traitsOf(c);
  if(afterT.length>beforeT){toasts.push({text:"✦ "+dispName(c)+" 解锁特性 · "+afterT[afterT.length-1]+"(等阶不变)",until:performance.now()+3600});
-   sfx.sting(c.rarity);burst(W*0.5,H*0.34,RAR[c.rarity].color,70,4.6);if(navigator.vibrate)navigator.vibrate([50,40,90]);}
+   sfx.sting(c.rarity);burst(W*0.5,H*0.34,c.rarity==="UR"?RAINBOW:RAR[c.rarity].color,70,4.6);if(navigator.vibrate)navigator.vibrate([50,40,90]);}
  else sfx.chime();return can;}
 function resetGrowth(c){const tot=growthTotal(c);if(!tot)return;save.attrPts=(save.attrPts||0)+tot;
  delete save.growth[cardId(c)];persist();sfx.pop();
@@ -1267,12 +1278,12 @@ function foilVariantLayer(card,x,y,w,h,ax,ay,aw,ah,now){
   else if(style==="碎钻闪"){const step=mini?9:13;ctx.lineWidth=1;
     for(let gy=0;gy<ah/step;gy++)for(let gx=0;gx<aw/step;gx++){
       const px=ax+gx*step,py=ay+gy*step,lit=0.5+0.5*Math.sin((gx+gy)*0.9+holoX*6+holoY*4);
-      ctx.strokeStyle="rgba(210,235,255,"+(0.05+0.16*lit)+")";
+      ctx.strokeStyle="rgba(216,180,254,"+(0.05+0.16*lit)+")";
       ctx.beginPath();ctx.moveTo(px+step/2,py);ctx.lineTo(px+step,py+step/2);ctx.lineTo(px+step/2,py+step);ctx.lineTo(px,py+step/2);ctx.closePath();ctx.stroke();}}
   else if(style==="星尘闪"){const r=rng(card.seed^0x57a2);
     for(let i=0;i<(mini?40:110);i++){const px=ax+r()*aw,py=ay+r()*ah,sz=0.7+r()*1.8;
       const tw=0.35+0.65*Math.abs(Math.sin(now/420+i*2.3));
-      ctx.globalAlpha=0.5*tw;ctx.fillStyle=i%4?"#e8f2ff":"#ffd76e";ctx.fillRect(px,py,sz,sz);}ctx.globalAlpha=1;}
+      ctx.globalAlpha=0.5*tw;ctx.fillStyle=i%4?"#e9d5ff":"#a855f7";ctx.fillRect(px,py,sz,sz);}ctx.globalAlpha=1;}
   else if(style==="鎏金逆闪"){const bx=x+(holoX*1.3-0.15)*w;
     const gg=ctx.createLinearGradient(bx-w*0.45,y+h,bx+w*0.45,y);
     gg.addColorStop(0,"rgba(183,121,31,0)");gg.addColorStop(0.5,"rgba(255,215,110,.30)");gg.addColorStop(1,"rgba(183,121,31,0)");
@@ -1290,12 +1301,14 @@ function foilVariantLayer(card,x,y,w,h,ax,ay,aw,ah,now){
     ctx.globalCompositeOperation="overlay";ctx.fillStyle=rg2;ctx.fillRect(x,y,w,h);ctx.globalCompositeOperation="source-over";}
   ctx.restore();
 }
-function foilRainbow(x,y,w,h,shine,sat,now){
+function foilRainbow(x,y,w,h,shine,sat,now,rarity){
   const shift=(holoX+holoY-1)*w*0.85;
   const diag=ctx.createLinearGradient(x-w*0.55+shift,y+h,x+w*0.55+shift,y);
-  [0,45,95,155,205,265,325].forEach((hue,i)=>{const t=i/6;
-    diag.addColorStop(Math.max(0,Math.min(1,t-0.055)),"hsla("+((hue+holoX*70)%360)+","+sat+"%,66%,"+(shine*0.28)+")");
-    diag.addColorStop(t,"hsla("+((hue+holoX*70)%360)+","+sat+"%,66%,"+shine+")");});
+  /* 色系独一: R蓝/SR紫/SSR金只在自家色相内扫, 只有UR七彩全色相 */
+  const HUES={R:[198,210,222],SR:[258,272,288,302],SSR:[34,42,50,58],UR:[0,45,95,155,205,265,325]}[rarity]||[0,60,120,180,240,300];
+  HUES.forEach((hue,i)=>{const t=HUES.length===1?0:i/(HUES.length-1);
+    diag.addColorStop(Math.max(0,Math.min(1,t-0.055)),"hsla("+((hue+holoX*24)%360)+","+sat+"%,66%,"+(shine*0.28)+")");
+    diag.addColorStop(t,"hsla("+((hue+holoX*24)%360)+","+sat+"%,66%,"+shine+")");});
   ctx.globalCompositeOperation="overlay";ctx.fillStyle=diag;ctx.fillRect(x,y,w,h);
   const bx=x+(holoX*1.5-0.25)*w;
   const band=ctx.createLinearGradient(bx-w*0.42,y+h,bx+w*0.42,y);
@@ -1323,12 +1336,12 @@ function drawHolo(card,x,y,w,h,now){
   if(effRarity(card)==="N"||effRarity(card)==="SSR")return;
   const shine=cfg.shine*(mini?0.55:1);
   ctx.save();rr(x,y,w,h,10);ctx.clip();
-  foilRainbow(x,y,w,h,shine,cfg.sat,now);
+  foilRainbow(x,y,w,h,shine,cfg.sat,now,effRarity(card));
   if(effRarity(card)==="SR"){ /* 碎闪: seeded碎裂多边形箔面, 随角度明暗 */
     const r=rng(card.seed^0xc7ac);
     for(let i=0;i<70;i++){const px=x+r()*w,py=y+r()*h,sz=5+r()*13,ang=r()*6.28;
       const lit=0.5+0.5*Math.sin(ang+holoX*5+holoY*3);
-      ctx.globalAlpha=(mini?0.10:0.20)*lit;ctx.fillStyle=i%3?"#ffffff":"#cfe8ff";
+      ctx.globalAlpha=(mini?0.10:0.20)*lit;ctx.fillStyle=i%3?"#f3e8ff":"#c084ff";
       ctx.beginPath();for(let k=0;k<4;k++){const a2=ang+k*1.57+r()*0.6;
         const vx=px+Math.cos(a2)*sz*(0.5+r()*0.6),vy=py+Math.sin(a2)*sz*(0.5+r()*0.6);
         k?ctx.lineTo(vx,vy):ctx.moveTo(vx,vy);}ctx.closePath();ctx.fill();}
@@ -1345,11 +1358,11 @@ function drawCardFoil(card,x,y,w,h,ax,ay,aw,ah,now){
     band.addColorStop(1,"rgba(255,255,255,0)");ctx.fillStyle=band;ctx.fillRect(x,y,w,h);ctx.restore();}
   if(effRarity(card)==="SSR"){ctx.save();rr(x,y,w,h,16);ctx.clip();
     ctx.beginPath();ctx.rect(x,y,w,h);ctx.rect(ax,ay,aw,ah);ctx.clip("evenodd");
-    foilRainbow(x,y,w,h,cfg.shine,cfg.sat,now);
+    foilRainbow(x,y,w,h,cfg.shine,cfg.sat,now,"SSR");
     foilSparkles(card,x,y,w,h,cfg.spark,cfg.shine,now,0x9e37);
     ctx.restore();}
   if(effRarity(card)==="UR"){ctx.save();rr(x,y,w,h,16);ctx.clip();
-    foilRainbow(x,y,w,h,cfg.shine*0.62,cfg.sat,now);
+    foilRainbow(x,y,w,h,cfg.shine*0.62,cfg.sat,now,"UR");
     foilSparkles(card,x,y,w,h,cfg.spark,cfg.shine,now,0x51ab);
     ctx.restore();}
   foilVariantLayer(card,x,y,w,h,ax,ay,aw,ah,now);
@@ -1487,8 +1500,8 @@ function elemFx(card){const t=TAX[card.name]||["","","土"];return ELEM_FX[t[2]]
 function sigOf(card){return SIGNATURE[card.name]||["万灵光","#ffd76e"];}
 function revealBurst(card,cx,cy,scale){const t=tierOf(card),ef=elemFx(card),sg=sigOf(card),rc=RAR[effRarity(card)];
   const conf=[{n:6,pow:1.6,cols:["#cbd5e1","#94a3b8"]},{n:16,pow:2.4,cols:[rc.color,"#dbeafe",sg[1]]},
-   {n:36,pow:3.2,cols:[rc.color,ef.c,sg[1],"#ffffff"]},{n:62,pow:4.0,cols:[rc.color,"#ffe98a",ef.c,sg[1],"#ffffff"]},
-   {n:92,pow:4.6,cols:["#ff5da2","#ffb400","#4ade80","#38bdf8","#c084ff",sg[1],"#ffffff"]}][t];
+   {n:36,pow:3.2,cols:["#e9d5ff","#c084ff","#9333ea","#ffffff"]},{n:62,pow:4.0,cols:["#fff3cf","#ffd76e","#ffb400","#ffffff"]},
+   {n:92,pow:4.6,cols:RAINBOW.concat(["#ffffff"])}][t];
   burst(cx,cy,conf.cols,Math.round(conf.n*(scale||1)),conf.pow);}
 /* 颜色溢出: 光晕漫出卡框之外, 档位越高溢得越远越浓; UR虹彩整圈 */
 function spillGlow(card,cx,cy,w,h,now,mini){const t=tierOf(card);if(t<2)return;
@@ -1503,14 +1516,15 @@ function spillGlow(card,cx,cy,w,h,now,mini){const t=tierOf(card);if(t<2)return;
       ctx.fillStyle=g;ctx.fillRect(cx-w,cy-h,w*2,h*2);}}
   else{const g=ctx.createRadialGradient(cx,cy,w*0.28,cx,cy,w*0.28+reach+h*0.18);
     const rgba=(hex,a)=>{const n=parseInt(hex.slice(1),16);return "rgba("+(n>>16)+","+((n>>8)&255)+","+(n&255)+","+a+")";};
-    g.addColorStop(0,rgba(rc.color,alpha));g.addColorStop(0.55,rgba(ef.c,alpha*0.55));
-    g.addColorStop(0.82,rgba(sg[1],alpha*0.22));g.addColorStop(1,rgba(sg[1],0));
+    const stp=rarStops(effRarity(card)); /* SR纯紫/SSR纯金溢出, 不掺五行签名色 */
+    g.addColorStop(0,rgba(stp[1],alpha));g.addColorStop(0.55,rgba(stp[2],alpha*0.55));
+    g.addColorStop(0.82,rgba(stp[3]||stp[2],alpha*0.22));g.addColorStop(1,rgba(stp[3]||stp[2],0));
     ctx.fillStyle=g;ctx.fillRect(cx-w*1.1,cy-h*0.85,w*2.2,h*1.7);}
   /* 漏边光丝: 四边中点向外渗 */
   const leak=[0,0,16,26,38][t]*(mini?0.55:1)*breathe;
   [[cx,cy-h/2],[cx,cy+h/2],[cx-w/2,cy],[cx+w/2,cy]].forEach(([px,py])=>{
     const lg=ctx.createRadialGradient(px,py,1,px,py,leak*2.2);
-    const col=t===4?"255,233,138":(parseInt(rc.color.slice(1),16)>>16)+","+((parseInt(rc.color.slice(1),16)>>8)&255)+","+(parseInt(rc.color.slice(1),16)&255);
+    const col=t===4?"232,121,249":(parseInt(rc.color.slice(1),16)>>16)+","+((parseInt(rc.color.slice(1),16)>>8)&255)+","+(parseInt(rc.color.slice(1),16)&255);
     lg.addColorStop(0,"rgba("+col+","+(alpha*0.85)+")");lg.addColorStop(1,"rgba("+col+",0)");
     ctx.fillStyle=lg;ctx.fillRect(px-leak*2.2,py-leak*2.2,leak*4.4,leak*4.4);});
   ctx.restore();}
@@ -1614,25 +1628,23 @@ function drawCard(card,cx,cy,w,now,mini){
     ctx.transform(1-Math.abs(tx)*0.10,tx*0.07,-ty*0.03,1-Math.abs(ty)*0.06,0,0);
     ctx.translate(-cx,-cy);}
   spillGlow(card,cx,cy,w,h,now,mini);motifParticles(card,cx,cy,w,h,now,mini);
-  const frameG=ctx.createLinearGradient(x,y,x+w,y+h);
-  if(er==="UR"){frameG.addColorStop(0,"#ffe98a");frameG.addColorStop(0.35,"#b7791f");
-    frameG.addColorStop(0.55,"#fff3cf");frameG.addColorStop(0.8,"#c2185b");frameG.addColorStop(1,"#ffe98a");}
-  else{frameG.addColorStop(0,rc.color);frameG.addColorStop(0.5,rc.dark);frameG.addColorStop(1,rc.color);}
   const fw2={N:1.5,R:3,SR:5,SSR:7,UR:9}[er]||3;
+  const frameG=rarPaint(er,x-fw2,y-fw2,w+fw2*2,h+fw2*2,now); /* SR紫框/SSR金框/UR七彩框流动 */
   if(tierOf(card)>=2&&hero){ctx.save();ctx.globalAlpha=0.16+0.08*Math.sin(now/320);
-    ctx.strokeStyle=rc.color;ctx.lineWidth=1.2;rr(x-fw2-4,y-fw2-4,w+(fw2+4)*2,h+(fw2+4)*2,22);ctx.stroke();ctx.restore();}
+    ctx.strokeStyle=rarPaint(er,x,y,w,h,now);ctx.lineWidth=1.2;rr(x-fw2-4,y-fw2-4,w+(fw2+4)*2,h+(fw2+4)*2,22);ctx.stroke();ctx.restore();}
   ctx.fillStyle=frameG;rr(x-fw2,y-fw2,w+fw2*2,h+fw2*2,19);ctx.fill();
   if(tierOf(card)>=2){ /* SR+四角饰: 紫晶/鎏金/虹彩角 */
-    [[x,y],[x+w,y],[x,y+h],[x+w,y+h]].forEach(c=>{ctx.save();ctx.translate(c[0],c[1]);ctx.rotate(Math.PI/4);
-      ctx.fillStyle=rc.color;const cs=w*0.035+tierOf(card)*1.5;ctx.fillRect(-cs/2,-cs/2,cs,cs);
+    [[x,y],[x+w,y],[x,y+h],[x+w,y+h]].forEach((c,ci)=>{ctx.save();ctx.translate(c[0],c[1]);ctx.rotate(Math.PI/4);
+      ctx.fillStyle=er==="UR"?RAINBOW[(ci*2+Math.floor(now/500))%7]:rarStops(er)[2];const cs=w*0.035+tierOf(card)*1.5;ctx.fillRect(-cs/2,-cs/2,cs,cs);
       ctx.fillStyle="rgba(255,255,255,.8)";ctx.fillRect(-cs/4,-cs/4,cs/2,cs/2);ctx.restore();});}
   const TINT={N:["#f4efe3","#e9e1cf","#ddd2ba"],R:["#eef3f7","#dde8f2","#c9d9e8"],
     SR:["#f1eafd","#e2d4f7","#cdb4ee"],SSR:["#fdf3d7","#f6e3ae","#ecd28a"],
-    UR:["#fdeef4","#f8d7e8","#eec3dd"]}[er];
-  const bodyG=ctx.createLinearGradient(x,y,x,y+h);
-  bodyG.addColorStop(0,TINT[0]);bodyG.addColorStop(0.5,TINT[1]);bodyG.addColorStop(1,TINT[2]);
+    UR:["#fff7ed","#fdf2f8","#eef2ff"]}[er];
+  const bodyG=ctx.createLinearGradient(x,y,x+w,y+h);
+  if(er==="UR"){["#fff1f2","#fff7ed","#fefce8","#f0fdf4","#eff6ff","#eef2ff","#fdf4ff"].forEach((c,i)=>bodyG.addColorStop(i/6,c));} /* UR卡纸七彩淡染 */
+  else{bodyG.addColorStop(0,TINT[0]);bodyG.addColorStop(0.5,TINT[1]);bodyG.addColorStop(1,TINT[2]);}
   ctx.fillStyle=bodyG;rr(x,y,w,h,16);ctx.fill();
-  ctx.strokeStyle=card.rarity==="UR"?"rgba(255,233,138,.9)":"rgba(120,90,40,.35)";
+  ctx.strokeStyle=er==="UR"?rarPaint("UR",x,y,w,h,now):"rgba(120,90,40,.35)";
   ctx.lineWidth=card.rarity==="UR"?1.8:1;rr(x+5,y+5,w-10,h-10,13);ctx.stroke();
   if(er==="UR"){ctx.strokeStyle="rgba(255,255,255,.55)";ctx.lineWidth=1;
     rr(x+8,y+8,w-16,h-16,11);ctx.stroke();}
@@ -1648,7 +1660,7 @@ function drawCard(card,cx,cy,w,now,mini){
     text(dispName(card),cx,y+h*0.612,Math.min(w*0.175,w*0.62/Math.max(2,dispName(card).length)),"#1d2733","center",true,SERIF);
     {const sg=sigOf(card);ctx.fillStyle=sg[1];rr(cx-w*0.16,y+h*0.648,w*0.32,2.4,1.2);ctx.fill();}
     starPips(cx,y+h*0.712,st,Math.max(2.2,w*0.032),now,"center");
-    text(er+" "+st+"星"+(cp>1?" ×"+cp:""),cx,y+h*0.792,Math.max(8,w*0.13),rc.color,"center",true);
+    text(er+" "+st+"星"+(cp>1?" ×"+cp:""),cx,y+h*0.792,Math.max(8,w*0.13),rarText(er,cx,y+h*0.792,w*0.7,now),"center",true);
     if(card.isNew){ctx.fillStyle="#c2185b";ctx.beginPath();ctx.arc(x+w-10,y+12,8,0,6.29);ctx.fill();
       text("新",x+w-10,y+12.5,9.5,"#fff","center",true);}
     if(canFuse(card)){ctx.fillStyle="#C99A3A";ctx.beginPath();ctx.arc(x+9,y+9,5,0,6.29);ctx.fill();
@@ -1660,7 +1672,7 @@ function drawCard(card,cx,cy,w,now,mini){
   {const sg=sigOf(card);ctx.fillStyle=sg[1];rr(ix,topY+h*0.012,3.2,h*0.056,1.6);ctx.fill();}
   text(dispName(card),ix+9*u,topY+h*0.040,fitSize(dispName(card),iw*0.60,Math.min(w*0.078,h*0.048),true,SERIF),"#1d2733","left",true,SERIF);
   starPips(x+w-pad,topY,st,5.4*u,now,"right");
-  text(er+" · "+rarLabel(card),x+w-pad,topY+h*0.046,(tierOf(card)>=3?15:13)*u,rc.color,"right",true,SERIF);
+  text(er+" · "+rarLabel(card),x+w-pad,topY+h*0.046,(tierOf(card)>=3?15:13)*u,rarText(er,x+w-pad-40*u,topY+h*0.046,110*u,now),"right",true,SERIF);
   const ax=x,ay=y+h*0.122,aw=w,ah=h*0.495;
   /* 全幅出血: 图贴卡边不套小框, 底部渐隐进卡纸(Yi 2026-12-29 去小框生动) */
   ctx.save();rr(x,y,w,h,16);ctx.clip();
@@ -1673,7 +1685,7 @@ function drawCard(card,cx,cy,w,now,mini){
   ctx.restore();
   drawHolo(card,ax,ay,aw,ah,now);
   const ty=ay+ah+h*0.030;
-  {const idl=taxLine(card)+" · 评级"+gradeOf(card)+" · 战力"+powerOf(card);
+  {const idl=taxLine(card)+" · 评级"+gradeOf(card)+" · 卡值"+powerOf(card);
    text(idl,ix,ty,fitSize(idl,iw*0.72,10.5*u,true),"#334155","left",true);
    const sgn="✦"+sigOf(card)[0];
    text(sgn,x+w-pad,ty,fitSize(sgn,iw*0.26,10*u,true,SERIF),sigOf(card)[1],"right",true,SERIF);}
@@ -1880,10 +1892,10 @@ function drawPackFace(px,py,pw,ph,packId,now,mini){
     ctx.fillStyle="#FFFFFF";rr(px+pw-52,py+sealH+12,40,24,7);ctx.fill();
     text((isBasicPack(packId)?"1张":"3张"),px+pw-32,py+sealH+25,14,INK,"center",true);
     /* 稀有芯片行 */
-    const chips=[["N","#8B97A9"],["R","#2E7FB8"],["SR","#7B3FD4"],["SSR","#C99A3A"],["UR","#E5488D"]];
-    let chx=px+pw/2-58;chips.forEach(c=>{const cw2=c[0].length>1?30:20;
-      ctx.fillStyle=c[1];rr(chx,py+ph*0.845,cw2,17,5);ctx.fill();
-      text(c[0],chx+cw2/2,py+ph*0.845+9,10.5,"#fff","center",true);chx+=cw2+5;});
+    const chips=["N","R","SR","SSR","UR"];
+    let chx=px+pw/2-58;chips.forEach(c=>{const cw2=c.length>1?30:20;
+      ctx.fillStyle=rarPaint(c,chx,py+ph*0.845,cw2,17,now);rr(chx,py+ph*0.845,cw2,17,5);ctx.fill();
+      text(c,chx+cw2/2,py+ph*0.845+9,10.5,"#fff","center",true);chx+=cw2+5;});
   }
   /* 光泽扫过 */
   const sx=px+((now/6)%(pw*2.6))-pw*0.8;
@@ -1981,7 +1993,7 @@ function finishTear(now){
 function enterReveal(now){ /* 空中爆开结束 -> 最高阶中央呈现 */
   const a=tearAnim;if(!a||a.phase!=="burst")return;
   a.phase="reveal";a.flipT=now;const best=a.best;
-  flashColor=RAR[best.rarity].color;
+  flashColor=best.rarity==="UR"?"#e879f9":rarStops(best.rarity)[1];
   flash=[0,0.12,0.5,0.9,1][tierOf(best)];
   revealBurst(best,W*0.5,H*0.42,0.8);
   sfx.sting(best.rarity);
@@ -1993,11 +2005,11 @@ function drawBurst(now){ /* 统一空中撕开: 封口条飞天旋走, 包身坠
   const a=tearAnim,p=Math.min(1,(now-a.burstT0)/680),e=1-Math.pow(1-p,2);
   const{pw,ph,px,py}=packGeom(),cx=W*0.5,bc=RAR[a.best.rarity].color,bt=tierOf(a.best);
   ctx.save();const rg=ctx.createRadialGradient(cx,py+ph*0.3,10,cx,py+ph*0.3,W*0.7);
-  rg.addColorStop(0,bc);rg.addColorStop(1,"rgba(0,0,0,0)");
+  rg.addColorStop(0,bt===4?"#e879f9":rarStops(a.best.rarity)[1]);rg.addColorStop(1,"rgba(0,0,0,0)");
   ctx.globalAlpha=[0.08,0.16,0.32,0.44,0.54][bt]*Math.sin(Math.min(1,p*1.15)*Math.PI*0.5);
   ctx.fillStyle=rg;ctx.fillRect(0,0,W,H);ctx.restore();
   if(bt>=2){ctx.save();ctx.globalAlpha=0.4*p;
-    const lg=ctx.createLinearGradient(cx,0,cx,H*0.8);lg.addColorStop(0,bc);lg.addColorStop(1,"rgba(0,0,0,0)");
+    const lg=ctx.createLinearGradient(cx,0,cx,H*0.8);lg.addColorStop(0,bt===4?"#e879f9":rarStops(a.best.rarity)[1]);lg.addColorStop(1,"rgba(0,0,0,0)");
     ctx.fillStyle=lg;ctx.beginPath();ctx.moveTo(cx-18,0);ctx.lineTo(cx+18,0);
     ctx.lineTo(cx+W*0.30,H*0.8);ctx.lineTo(cx-W*0.30,H*0.8);ctx.closePath();ctx.fill();ctx.restore();}
   /* 卡背冲天扇开 */
@@ -2075,8 +2087,8 @@ function drawGrowth(now){
   const card=growthCard||storyCard;if(!card){view="home";return;}
   const cx=W*0.5,safeB=Math.round(H*0.87),er=effRarity(card),rc=RAR[er],g=growthOf(card),tot=growthTotal(card);
   pageTitle(dispName(card)+" · 加点","属性分化 · 低阶不升高阶");
-  text("等阶 "+er+" · "+rarLabel(card)+" 天生固定"+(schoolOf(card)?" · "+schoolOf(card):""),cx,H*0.142,13,rc.color,"center",true,SERIF);
-  text("评级 "+gradeOf(card)+" · 战力 "+powerOf(card)+" · "+starOf(card)+"星"+STAR_STAGE[starOf(card)]+"(每星全维+9%)",cx,H*0.166,12,"#8A6414","center",true,SERIF);
+  text("等阶 "+er+" · "+rarLabel(card)+" 天生固定"+(schoolOf(card)?" · "+schoolOf(card):""),cx,H*0.142,13,rarText(er,cx,H*0.142,220,now),"center",true,SERIF);
+  text("评级 "+gradeOf(card)+" · 卡值 "+powerOf(card)+" · "+starOf(card)+"星"+STAR_STAGE[starOf(card)]+"(每星全维+9%)",cx,H*0.166,12,"#8A6414","center",true,SERIF);
   text("可用属性点 "+(save.attrPts||0)+" · 已加 "+tot+" 点",cx,H*0.188,11.5,"#4A4438");
   /* 六维雷达(学100抽卡面雷达图): 底数+加点 */
   const rcx=cx,rcy=H*0.305,R=Math.min(W*0.17,66);
@@ -2087,14 +2099,14 @@ function drawGrowth(now){
     ctx.closePath();ctx.stroke();}
   ctx.beginPath();vals.forEach((v,i)=>{const a=-Math.PI/2+i*Math.PI/3,rr2=R*Math.min(1,v/200);
     const px=rcx+Math.cos(a)*rr2,py=rcy+Math.sin(a)*rr2;i?ctx.lineTo(px,py):ctx.moveTo(px,py);});
-  ctx.closePath();ctx.fillStyle=rc.color+"55";ctx.fill();ctx.strokeStyle=rc.color;ctx.lineWidth=2;ctx.stroke();
+  ctx.closePath();ctx.fillStyle=rarStops(er)[1]+"55";ctx.fill();ctx.strokeStyle=rarPaint(er,cx-80,0,160,10,now);ctx.lineWidth=2;ctx.stroke();
   vals.forEach((v,i)=>{const a=-Math.PI/2+i*Math.PI/3;
     text(STAT_LABELS[i]+" "+v+" "+statGrade(v),rcx+Math.cos(a)*(R+26),rcy+Math.sin(a)*(R+18),11.5,g[i]?"#2E6B4F":"#4A4438","center",!!g[i],SERIF);});
   /* 阈值进度 */
   const nt=nextThresh(card),py2=H*0.435;
   text(nt?("总点 "+tot+" / "+nt.pts+" → 解锁下一特性(等阶不变)"):"特性已全解锁 · 等阶天生固定",cx,py2,13.5,"#8A6414","center",true,SERIF);
   const bw2=Math.min(W*0.72,320);ctx.fillStyle="rgba(38,33,61,.14)";rr(cx-bw2/2,py2+14,bw2,7,3.5);ctx.fill();
-  ctx.fillStyle=rc.color;rr(cx-bw2/2,py2+14,bw2*Math.min(1,tot/(nt?nt.pts:110)),7,3.5);ctx.fill();
+  ctx.fillStyle=rarPaint(er,cx-bw2/2,py2+14,bw2,7,now);rr(cx-bw2/2,py2+14,bw2*Math.min(1,tot/(nt?nt.pts:110)),7,3.5);ctx.fill();
   const tr=traitsOf(card);
   text(tr.length?("已解锁特性: "+tr.join(" / ")):"12/30/60点解锁三阶特性 · 加点不升等阶",cx,py2+38,12,"#7A7260");
   /* 六行加点: +1 / +10, 单维上限+40 */
@@ -2123,21 +2135,25 @@ function drawStory(now){
   const s=Math.max(0.82,Math.min(1,(cardH-fixed-artH+220)/300));
   /* 颜色溢出: SR紫/SSR金/UR虹光漫出卡外呼吸, N/R不展示 */
   if(tier>=2){const pu=0.55+0.25*Math.sin(now/620);
-    const glow=ctx.createRadialGradient(cx,cardY+cardH*0.42,10,cx,cardY+cardH*0.42,cw*0.85);
-    glow.addColorStop(0,rc.color+Math.round(70*pu).toString(16).padStart(2,"0"));glow.addColorStop(1,"transparent");
-    ctx.fillStyle=glow;ctx.fillRect(cx-cw,cardY-30,cw*2,cardH+60);
+    if(tier===4){for(let i=0;i<7;i++){const a0=i*Math.PI*2/7+now/2400;
+      const gx=cx+Math.cos(a0)*cw*0.42,gy=cardY+cardH*0.42+Math.sin(a0)*cardH*0.34;
+      const gg=ctx.createRadialGradient(gx,gy,2,gx,gy,cw*0.62);
+      gg.addColorStop(0,RAINBOW[i]+Math.round(64*pu).toString(16).padStart(2,"0"));gg.addColorStop(1,"transparent");
+      ctx.fillStyle=gg;ctx.fillRect(cx-cw,cardY-30,cw*2,cardH+60);}}
+    else{const glow=ctx.createRadialGradient(cx,cardY+cardH*0.42,10,cx,cardY+cardH*0.42,cw*0.85);
+    glow.addColorStop(0,rarStops(er)[1]+Math.round(70*pu).toString(16).padStart(2,"0"));glow.addColorStop(1,"transparent");
+    ctx.fillStyle=glow;ctx.fillRect(cx-cw,cardY-30,cw*2,cardH+60);}
     for(let i=0;i<tier*7;i++){const px=x-8+((i*83)%(cw+16)),py=cardY+((i*57+now/24)%cardH);
-      ctx.globalAlpha=0.18+0.4*Math.abs(Math.sin(now/650+i*1.7));ctx.fillStyle=rc.color;
+      ctx.globalAlpha=0.18+0.4*Math.abs(Math.sin(now/650+i*1.7));ctx.fillStyle=tier===4?RAINBOW[i%7]:rarStops(er)[2];
       ctx.beginPath();ctx.arc(px,py,1.7,0,7);ctx.fill();}
     ctx.globalAlpha=1;}
   /* 实体卡纸: 稀有色粗边+深色卡身, 投影落地 */
   ctx.fillStyle="rgba(38,33,61,.28)";rr(x+3,cardY+7,cw,cardH,20);ctx.fill();
-  let g=ctx.createLinearGradient(x,cardY,x+cw,cardY+cardH);
-  g.addColorStop(0,rc.color);g.addColorStop(0.5,rc.dark);g.addColorStop(1,rc.color);
+  let g=rarPaint(er,x,cardY,cw,cardH,now);
   ctx.fillStyle=g;rr(x,cardY,cw,cardH,20);ctx.fill();
   {const cg=ctx.createLinearGradient(x,cardY,x,cardY+cardH);cg.addColorStop(0,"#FBF7EA");cg.addColorStop(1,"#F0E7D2");ctx.fillStyle=cg;rr(x+4,cardY+4,cw-8,cardH-8,17);ctx.fill();}
   /* 全幅活图(Yi: 小框框住好垃圾/不够生动): 图贴卡边出血占上半, 缓慢推镜+签名粒子+底部渐隐,
-     名字/评级/战力/星阶压图呈现, 不再图下排文字墙. 生态位一行: 强项维决定它在山海里干什么. */
+     名字/评级/卡值/星阶压图呈现, 不再图下排文字墙. 生态位一行: 强项维决定它在山海里干什么. */
   const artY=cardY+4,artDrawH=artH+66;
   ctx.save();rr(x+4,artY,cw-8,artDrawH,17);ctx.clip();
   const kb2=16+10*Math.sin(now/2800+card.seed%11),pan=Math.sin(now/3400+card.seed%7)*7;
@@ -2150,19 +2166,19 @@ function drawStory(now){
   ctx.fillStyle=fade2;ctx.fillRect(x+4,artY+artDrawH-118,cw-8,118);
   ctx.restore();
   ctx.fillStyle="rgba(10,14,22,.78)";rr(ix+2,artY+10,86,24,12);ctx.fill();
-  text(er+" · "+rarLabel(card),ix+45,artY+22,12.5,rc.color,"center",true);
+  text(er+" · "+rarLabel(card),ix+45,artY+22,12.5,rarText(er,ix+45,artY+22,86,now),"center",true);
   {const sg=sigOf(card);ctx.font="bold 10.5px "+SERIF;
    const sgw=Math.min(iw*0.62,ctx.measureText("✦ "+sg[0]).width+22);
    ctx.fillStyle="rgba(10,14,22,.68)";rr(ix+2,artY+38,sgw,20,10);ctx.fill();
    ctx.strokeStyle=sg[1];ctx.lineWidth=1;rr(ix+2,artY+38,sgw,20,10);ctx.stroke();
    text("✦ "+sg[0],ix+2+sgw/2,artY+48,10.5,sg[1],"center",true,SERIF);}
-  /* 评级大字压图右上: SSS/SS/S 一眼分档(学100抽总分大字) */
+  /* 评级大字压图右上: SSS/SS/S 一眼分档(学100抽卡值大字) */
   ctx.save();ctx.shadowColor="rgba(0,0,0,.65)";ctx.shadowBlur=8;
-  text(gradeOf(card),ix+iw-4,artY+30,tier>=3?34:27,rc.color,"right",true,SERIF);
+  text(gradeOf(card),ix+iw-4,artY+30,tier>=3?34:27,rarText(er,ix+iw-30,artY+30,72,now),"right",true,SERIF);
   {let nfs=29*s;ctx.font="bold "+nfs+"px "+SERIF;
    while(nfs>17&&ctx.measureText(dispName(card)).width>iw-104){nfs-=1;ctx.font="bold "+nfs+"px "+SERIF;}
    text(dispName(card),ix+2,artY+artDrawH-52,nfs,"#fff","left",true,SERIF);}
-  text("战力 "+powerOf(card),ix+iw-2,artY+artDrawH-52,17*s,rc.color,"right",true,SERIF);
+  text("卡值 "+powerOf(card),ix+iw-2,artY+artDrawH-52,17*s,rarText(er,ix+iw-46,artY+artDrawH-52,104,now),"right",true,SERIF);
   ctx.restore();
   starPips(ix+28,artY+artDrawH-24,st,4.4,now,"center");
   {const sl=st+"星·"+STAR_STAGE[st]+" 同卡×"+cp+(st<5?"/"+STAR_NEED[st+1]+"升"+(st+1)+"星":" 已满星")+(W>350?" · 加点"+growthTotal(card):"");
@@ -2186,7 +2202,7 @@ function drawStory(now){
     ctx.closePath();ctx.stroke();}
   ctx.beginPath();vals.forEach((v,i)=>{const a=-Math.PI/2+i*Math.PI/3,r2=R*Math.min(1,v/200);
     const px=rcx+Math.cos(a)*r2,py=rcy+Math.sin(a)*r2;i?ctx.lineTo(px,py):ctx.moveTo(px,py);});
-  ctx.closePath();ctx.fillStyle=rc.color+"55";ctx.fill();ctx.strokeStyle=rc.color;ctx.lineWidth=2;ctx.stroke();
+  ctx.closePath();ctx.fillStyle=rarStops(er)[1]+"55";ctx.fill();ctx.strokeStyle=rarPaint(er,cx-80,0,160,10,now);ctx.lineWidth=2;ctx.stroke();
   vals.forEach((v,i)=>{const a=-Math.PI/2+i*Math.PI/3;
     text(STAT_LABELS[i]+v,rcx+Math.cos(a)*(R+19),rcy+Math.sin(a)*(R+15),10,gv[i]?"#2E6B4F":"#4A4438","center",!!gv[i]);});
   const ax=ix+iw*0.54,aw=iw*0.46,rowH=midH/5;
@@ -2230,7 +2246,7 @@ function drawStory(now){
     ctx.fillStyle="rgba(38,33,61,.55)";ctx.fillRect(0,0,W,H);
     const pw=cw,px=x,lines=Math.ceil(story.length/Math.max(10,Math.floor((pw-44)/15))),ph=Math.min(H*0.8,120+lines*25+76),py=(H-ph)/2;
     ctx.fillStyle="#FBF7EA";rr(px,py,pw,ph,18);ctx.fill();
-    ctx.strokeStyle=rc.color;ctx.lineWidth=1.5;rr(px,py,pw,ph,18);ctx.stroke();
+    ctx.strokeStyle=rarPaint(er,px,py,pw,ph,now);ctx.lineWidth=1.5;rr(px,py,pw,ph,18);ctx.stroke();
     text(dispName(card)+" · 典故",cx,py+36,20,INK,"center",true,SERIF);
     text(personRole(card)+" · "+cul[0]+" · 象征"+cul[1],cx,py+62,12,"#7A7260");
     wrapText(story,px+22,py+96,pw-44,15,"#33302A",25,"left");
@@ -2335,7 +2351,7 @@ function draw(now){
         text("十连结果",cx,H*0.065,26,"#ffd76e","center",true);
         text("点卡翻开 · 再点看典故 · 已翻 "+tenFlip.filter(v=>v>0).length+"/10",cx,H*0.105,13.5,"#9fb0c3");
         {const best=a.cards.reduce((m,c)=>RARITIES.findIndex(r=>r.k===c.rarity)>RARITIES.findIndex(r=>r.k===m.rarity)?c:m,a.cards[0]);
-         if(tenFlip.every(v=>v>0))text("本包最佳 · "+best.rarity+" "+dispName(best),cx,H*0.145,14,RAR[best.rarity].color,"center",true);}
+         if(tenFlip.every(v=>v>0))text("本包最佳 · "+best.rarity+" "+dispName(best),cx,H*0.145,14,rarText(best.rarity,cx,H*0.145,220,now),"center",true);}
         a.cards.forEach((c,i)=>{const col=i%5,row=(i/5)|0;
           const ccx=W*0.196+col*W*0.152,ccy=H*0.30+row*H*0.175,cw=W*0.145;
           const fp=tenFlip[i]?Math.min(1,(now-tenFlip[i])/REVEAL_MS[c.rarity]):0;
@@ -2360,16 +2376,21 @@ function draw(now){
         const bc=RAR[best.rarity].color,bt=tierOf(best);
         /* 等阶颜色全屏氛围: 垃圾卡淡, 好卡颜色溢出 */
         ctx.save();const rg=ctx.createRadialGradient(cx,H*0.42,10,cx,H*0.42,W*0.75);
-        rg.addColorStop(0,bc);rg.addColorStop(1,"rgba(0,0,0,0)");
+        rg.addColorStop(0,bt===4?"#e879f9":rarStops(best.rarity)[1]);rg.addColorStop(1,"rgba(0,0,0,0)");
         ctx.globalAlpha=[0.06,0.14,0.30,0.42,0.52][bt]*(0.85+0.25*Math.sin(now/260));
         ctx.fillStyle=rg;ctx.fillRect(0,0,W,H);ctx.restore();
+        if(bt===4){ctx.save();for(let i=0;i<7;i++){const a0=i*Math.PI*2/7+now/2000;
+          const gx=cx+Math.cos(a0)*W*0.34,gy=H*0.42+Math.sin(a0)*H*0.24;
+          const gg=ctx.createRadialGradient(gx,gy,2,gx,gy,W*0.42);
+          gg.addColorStop(0,RAINBOW[i]+"66");gg.addColorStop(1,"transparent");
+          ctx.fillStyle=gg;ctx.fillRect(0,0,W,H);}ctx.restore();}
         if(bt>=2){ctx.save();ctx.globalAlpha=0.35+0.2*Math.sin(now/300);
-          const lg=ctx.createLinearGradient(cx,0,cx,H*0.75);lg.addColorStop(0,bc);lg.addColorStop(1,"rgba(0,0,0,0)");
+          const lg=ctx.createLinearGradient(cx,0,cx,H*0.75);lg.addColorStop(0,bt===4?"#e879f9":rarStops(best.rarity)[1]);lg.addColorStop(1,"rgba(0,0,0,0)");
           ctx.fillStyle=lg;ctx.beginPath();ctx.moveTo(cx-24,0);ctx.lineTo(cx+24,0);
           ctx.lineTo(cx+W*0.32,H*0.75);ctx.lineTo(cx-W*0.32,H*0.75);ctx.closePath();ctx.fill();ctx.restore();}
         text(a.cards.length>1?"本包最高阶":"本张",cx,H*0.128,15,"#7A7260","center",true,SERIF);
         const omen=(WORLD_OF_NAME[best.name]==="shanhai"?(best.rarity==="UR"?"上 古 神 祇":best.rarity==="SSR"?"神 兽 降 世":best.rarity==="SR"?"珍 兽 现 身":null):null)||(tierOf(best)>=2?rarLabel(best).split("").join(" ")+" 现 身":best.rarity+" · "+rarLabel(best));
-        text(omen,cx,H*0.168,bt>=3?32:bt===2?27:23,bc,"center",true,SERIF);
+        text(omen,cx,H*0.168,bt>=3?32:bt===2?27:23,rarText(best.rarity,cx,H*0.168,240,now),"center",true,SERIF);
         if(a.expGain){const et="+"+a.expGain+" 经验"+(a.lvAfter>a.lvBefore?" · 升级 Lv."+a.lvAfter+"!":" · Lv."+level()+" 距下一级 "+levelInfo().remain)+(a.fragGain?" · 重复化碎片+"+a.fragGain:" · 新卡入图鉴");text(et,cx,H*0.198,fitSize(et,W-32,12.5,true,SERIF),"#8A6414","center",true,SERIF);}
         /* 最高阶大卡屏幕中央, 入场缩放 */
         const rp=Math.min(1,(now-a.flipT)/REVEAL_MS[best.rarity]),re=1-Math.pow(1-rp,3);
@@ -2401,7 +2422,7 @@ function draw(now){
           ctx.fillStyle=i<a.idx||(i===a.idx&&a.flipped)?RAR[c.rarity].color:"rgba(255,255,255,.25)";ctx.fill();});
         if(ease>0.25&&a.flipped&&tierOf(cur)>=1){ctx.save();ctx.globalAlpha=(ease-0.25)*[0,0.16,0.34,0.5,0.62][tierOf(cur)];
           const lg=ctx.createLinearGradient(cx,0,cx,H*0.8);
-          lg.addColorStop(0,RAR[cur.rarity].color);lg.addColorStop(1,"rgba(0,0,0,0)");
+          lg.addColorStop(0,rarStops(cur.rarity)[1]);lg.addColorStop(1,"rgba(0,0,0,0)");
           ctx.fillStyle=lg;ctx.beginPath();
           ctx.moveTo(cx-26,0);ctx.lineTo(cx+26,0);ctx.lineTo(cx+W*0.34,H*0.8);ctx.lineTo(cx-W*0.34,H*0.8);
           ctx.closePath();ctx.fill();ctx.restore();}
@@ -2409,16 +2430,16 @@ function draw(now){
         if(!a.flipped&&tierOf(cur)>=1){ /* 未翻先透光: R微蓝/SR紫/SSR金/UR虹, 颜色先溢出卡背 */
           ctx.save();ctx.globalAlpha=[0,0.10,0.30,0.42,0.52][tierOf(cur)]*(0.8+0.35*Math.sin(now/240));
           const rg=ctx.createRadialGradient(cx,cardY,10,cx,cardY,cw*0.85);
-          rg.addColorStop(0,RAR[cur.rarity].color);rg.addColorStop(1,"rgba(0,0,0,0)");
+          rg.addColorStop(0,rarStops(cur.rarity)[1]);rg.addColorStop(1,"rgba(0,0,0,0)");
           ctx.fillStyle=rg;ctx.fillRect(cx-cw,cardY-cw,cw*2,cw*2);ctx.restore();
-          if(tierOf(cur)>=2)text(cur.rarity==="UR"?"虹光透卡…":cur.rarity==="SSR"?"金光透卡…":"紫光透卡…",cx,cardY-cw*0.78,15,RAR[cur.rarity].color,"center",true,SERIF);}
+          if(tierOf(cur)>=2)text(cur.rarity==="UR"?"七彩透卡…":cur.rarity==="SSR"?"金光透卡…":"紫光透卡…",cx,cardY-cw*0.78,15,rarText(cur.rarity,cx,cardY-cw*0.78,140,now),"center",true,SERIF);}
         if(a.flipped&&tierOf(cur)>=2){ /* 翻开异象大字 */
           const bp=Math.min(1,(now-a.flipT)/REVEAL_MS[cur.rarity]);
           ctx.save();ctx.globalAlpha=Math.min(1,bp*1.6);
           const omen=cur.rarity==="UR"?"上 古 神 祇":cur.rarity==="SSR"?"神 兽 降 世":"珍 兽 现 身";
           if(cur.rarity==="UR"){"上古神祇".split("").forEach((ch,i)=>text(ch,cx+(i-1.5)*44,H*0.155,34,
-            ["#ff5da2","#ffb400","#4ade80","#38bdf8"][i],"center",true,SERIF));}
-          else text(omen,cx,H*0.155,tierOf(cur)===3?32:26,RAR[cur.rarity].color,"center",true,SERIF);
+            RAINBOW[(i*2)%7],"center",true,SERIF));}
+          else text(omen,cx,H*0.155,tierOf(cur)===3?32:26,rarText(cur.rarity,cx,H*0.155,220,now),"center",true,SERIF);
           text("✦ "+sigOf(cur)[0]+" ✦",cx,H*0.155+34,13,sigOf(cur)[1],"center",true,SERIF);
           ctx.restore();}
         for(let k=4-a.idx;k>=1;k--)drawCardBack(cx+k*7,cardY-k*5,cw,now);
@@ -2548,13 +2569,13 @@ function draw(now){
      const sw=(W-46-32)/5;
      stats.forEach(([k,v],i)=>{const sx=23+i*(sw+8);
        ctx.fillStyle="rgba(255,255,255,.72)";rr(sx,108,sw,30,9);ctx.fill();
-       ctx.strokeStyle=RAR[k].color;ctx.lineWidth=1.2;rr(sx,108,sw,30,9);ctx.stroke();
+       ctx.strokeStyle=rarPaint(k,sx,108,sw,30,now);ctx.lineWidth=1.2;rr(sx,108,sw,30,9);ctx.stroke();
        text(k+" "+v,sx+sw/2,123.5,fitSize(k+" "+v,sw-8,12,true,SERIF),RAR[k].dark,"center",true,SERIF);});}
     {const listTop=150,listBot=safeB-56,nShow=Math.max(6,Math.min(14,Math.floor((listBot-listTop)/30)));
      const rowH2=Math.min(34,(listBot-listTop)/nShow);
      save.log.slice(0,nShow).forEach((e,i)=>{const d=new Date(e.t),ry=listTop+i*rowH2;
       ctx.fillStyle=i%2?"rgba(255,255,255,.45)":"rgba(255,255,255,.78)";rr(20,ry,W-40,rowH2-4,9);ctx.fill();
-      ctx.fillStyle=RAR[e.rarity].color;ctx.beginPath();ctx.arc(36,ry+(rowH2-4)/2,5,0,6.29);ctx.fill();
+      ctx.fillStyle=rarPaint(e.rarity,31,ry+(rowH2-4)/2-5,10,10,now);ctx.beginPath();ctx.arc(36,ry+(rowH2-4)/2,5,0,6.29);ctx.fill();
       const lt=(save.draws-i)+". "+e.rarity+" "+(e.vname||dispName(e.name))+(e.isNew?" NEW":(e.frag?" 碎片+"+e.frag:""));
       text(lt,48,ry+(rowH2-4)/2+0.5,fitSize(lt,W-150,13,true,SERIF),RAR[e.rarity].dark,"left",true,SERIF);
       text((d.getMonth()+1)+"/"+d.getDate()+" "+String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0"),
@@ -2663,10 +2684,10 @@ function draw(now){
       drawCard(c,ccx,ccy,cw2,now,true);
       buttons.push({x:ccx-cw2/2,y:ccy-cw2*0.7,w:cw2,h:cw2*1.4,fn:()=>{sfx.sting(c.rarity);
         revealBurst(c,ccx,ccy,0.7);}});});
-    const rows=[["N 凡灵","哑光 · 快翻快过"],["R 灵兽","普闪 · 微光透卡"],["SR 珍兽","紫晶 · 颜色溢出"],
-      ["SSR 神兽","鎏金 · 金光漏边"],["UR 上古","虹彩 · 整圈溢彩"]];
+    const rows=[["N 凡灵","灰 · 哑光快过"],["R 灵兽","蓝 · 普闪微光"],["SR 珍兽","紫 · 紫光溢出"],
+      ["SSR 神兽","金 · 金光漏边"],["UR 上古","七彩 · 整圈溢彩"]];
     rows.forEach((r,i)=>{const yy=H*0.455+i*H*0.038;
-      text(r[0],cx-58,yy,14,RAR[["N","R","SR","SSR","UR"][i]].color,"right",true,SERIF);
+      text(r[0],cx-58,yy,14,rarText(["N","R","SR","SSR","UR"][i],cx-90,yy,90,now),"right",true,SERIF);
       text(r[1],cx-42,yy,13,"#4A4438","left",false,SERIF);});
     text("首张保底 SR · 好卡颜色溢出，凡卡快过",cx,H*0.655,12,"#8A6414","center",false,SERIF);
     drawCardBack(cx,H*0.715,46,now);
@@ -2676,12 +2697,12 @@ function draw(now){
     pageTitle("概率","明示概率 · 无付费");
     {const o=liveOdds();
     RARITIES.slice().reverse().forEach((r,i)=>{const p=o[RARITIES.indexOf(r)];
-      text(r.k+" "+r.label+"　"+(p*100).toFixed(p<0.001?3:2)+"%",cx,H*0.16+i*H*0.046,15,r.color,"center",true);});
+      text(r.k+" "+r.label+"　"+(p*100).toFixed(p<0.001?3:2)+"%",cx,Math.max(124,H*0.16)+i*Math.min(39,H*0.042),15,rarText(r.k,cx,Math.max(124,H*0.16)+i*Math.min(39,H*0.042),200,now),"center",true);});
     text("概率随等级提升实时增长（当前 Lv."+level()+" · 等级无上限）",cx,H*0.41,12.5,"#8A6414");}
     text("基础包1张无限抽 · Lv.15三连/Lv.30五连 · 首张保底 SR",cx,H*0.465,12.5,INK,"center",false,SERIF);
     text("60抽必出 SSR / UR",cx,H*0.505,13,"#8A6414","center",true,SERIF);
     text("同卡合成升星 · 最高5星",cx,H*0.54,12.5,"#4A4438","center",false,SERIF);
-    {const bt="总分预算 N150-210 · R240-320 · SR360-470 · SSR520-650 · UR680-840";text(bt,cx,H*0.568,fitSize(bt,W-28,11,false),"#6B6455","center",false,SERIF);}
+    {const bt="卡值预算 N150-210 · R240-320 · SR360-470 · SSR520-650 · UR680-840";text(bt,cx,H*0.568,fitSize(bt,W-28,11,false),"#6B6455","center",false,SERIF);}
     text("低阶不升高阶: 稀有度天生固定, 加点只强属性/特性/评级",cx,H*0.596,12,"#2E6B4F","center",true,SERIF);
     text("真原型卡池 "+poolTotal()+" 种 · 三百六十行 · 重复化碎片",cx,H*0.624,11,"#7A7260","center",false,SERIF);
     text("碎片买包: "+FRAG_PACK_COST+"碎片买特殊包 · "+FRAG_TOKEN_COST+"碎片换主题券",cx,H*0.650,11,"#8A6414","center",true,SERIF);
