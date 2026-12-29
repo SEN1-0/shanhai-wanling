@@ -17,6 +17,23 @@ addEventListener('resize',resize);resize();
 const REGIONS=["东海之滨","昆仑之丘","青丘之野","归墟之渊","扶桑之林","弱水之畔","钟山之巅","云梦之泽"];
 const ERAS=["上古","远古","中古","近古"];
 const SPECIES=[["九尾狐","狐"],["应龙","龙"],["鲲鹏","鹏"],["麒麟","麟"],["凤凰","凤"],["白泽","泽"],["饕餮","餮"],["毕方","毕"],["烛龙","烛"],["精卫","卫"],["玄武","武"],["朱雀","雀"],["青龙","青"],["白虎","虎"],["穷奇","奇"],["梼杌","杌"],["混沌","沌"],["重明鸟","明"],["当康","康"],["狰","狰"],["蛊雕","雕"],["旋龟","龟"],["鹿蜀","鹿"],["狌狌","狌"]];
+/* 每张卡都是一个具体的人(Yi 2026-12-29): 内部键不变保老存档/图鉴/升星, 显示一律人名+身份.
+   山海拟人各有其名, 三国本名+字号身份, 现实/民国职业称呼改为具体人物(虚构名, 不用真人/品牌). */
+const PERSON={
+"九尾狐":["苏九儿","九尾狐"],"应龙":["应长天","应龙"],"鲲鹏":["庄扶摇","鲲鹏"],"麒麟":["麟阿仁","麒麟"],
+"凤凰":["凤栖梧","凤凰"],"白泽":["白闻道","白泽"],"饕餮":["陶满仓","饕餮"],"毕方":["毕小灯","毕方"],
+"烛龙":["烛九阴","烛龙"],"精卫":["姜女娃","精卫"],"玄武":["玄长寿","玄武"],"朱雀":["朱南离","朱雀"],
+"青龙":["青孟章","青龙"],"白虎":["白监兵","白虎"],"穷奇":["奇无厌","穷奇"],"梼杌":["杌阿顽","梼杌"],
+"混沌":["江小浑","混沌"],"重明鸟":["重阿明","重明鸟"],"当康":["康丰年","当康"],"狰":["郑五尾","狰"],
+"蛊雕":["雕阿蛊","蛊雕"],"旋龟":["旋阿寿","旋龟"],"鹿蜀":["蜀小鹿","鹿蜀"],"狌狌":["狌阿白","狌狌"],
+"诸葛亮":["诸葛亮","字孔明 · 蜀汉丞相"],"关羽":["关羽","字云长 · 蜀汉大将"],"曹操":["曹操","字孟德 · 曹魏丞相"],"司马懿":["司马懿","字仲达 · 曹魏太傅"],
+"孙权":["孙权","字仲谋 · 东吴大帝"],"周瑜":["周瑜","字公瑾 · 东吴都督"],"吕布":["吕布","字奉先 · 群雄猛将"],"貂蝉":["貂蝉","王允义女 · 群雄"],
+"外卖骑手":["陈小峰","外卖骑手"],"程序员":["林一舟","程序员"],"考研学姐":["苏晚晴","考研学姐"],"篮球队长":["高子昂","篮球队长"],
+"夜班护士":["沈静宜","夜班护士"],"消防员":["赵向阳","消防员"],"早餐摊主":["刘桂香","早餐摊主"],"菜场摊主":["王秀兰","菜场摊主"],
+"沪上歌女":["沈玉兰","沪上歌女 · 艺名白玫瑰"],"黄包车夫":["李阿根","黄包车夫"],"京剧武生":["韩小楼","京剧武生"],"说书先生":["吴敬堂","说书先生"],
+"镖局镖师":["雷震山","镖局镖师"],"江湖女侠":["柳如霜","江湖女侠"],"学堂少女":["方小满","学堂少女"],"报社记者":["陆文渊","报社记者"]};
+function dispName(c){const n=typeof c==="string"?c:(c&&c.name);return (PERSON[n]||[n])[0]||n;}
+function personRole(c){const n=typeof c==="string"?c:(c&&c.name);return (PERSON[n]||[n,n])[1]||n;}
 const NATURES=["温顺亲人","桀骜难驯","机敏多疑","憨厚贪吃","清高孤傲","活泼好动","沉稳寡言","好奇心重"];
 const DUTIES=["守山","巡海","司雨","引路","护梦","报信","镇宅","寻宝","守夜","送福"];
 const WISHES=["想吃一顿热乎的","想去看看海的另一边","想睡个没有梦的觉","想找到失散的同伴","想学会人类的语言","想看一次人间的灯会","想把名字刻在山上","想交一个朋友","想晒晒太阳发发呆","想回家看看"];
@@ -25,10 +42,10 @@ const TALENTS=["夜视","御风","听潮","辨药","避水","通灵","疾行","�
 const ULT={"九尾狐":"九尾天狐·祥瑞临门","应龙":"应龙·画地成江","鲲鹏":"鲲鹏·扶摇九万里","麒麟":"麒麟·太平盛世","凤凰":"凤凰·涅槃重生","白泽":"白泽·通晓万物","饕餮":"饕餮·吞天噬地","毕方":"毕方·灾火燎原","烛龙":"烛龙·睁眼为昼","精卫":"精卫·衔石填海","玄武":"玄武·镇守北冥","朱雀":"朱雀·南明离火","青龙":"青龙·东方乙木","白虎":"白虎·西方庚金","穷奇":"穷奇·食人逐恶","梼杌":"梼杌·顽凶不化","混沌":"混沌·七窍未开","重明鸟":"重明·驱邪避灾","当康":"当康·丰年之兆","狰":"狰·五尾一角","蛊雕":"蛊雕·食人如豹","旋龟":"旋龟·佩之不聋","鹿蜀":"鹿蜀·佩之宜孙","狌狌":"狌狌·食之善走"};
 Object.assign(ULT,{"诸葛亮":"诸葛亮·草船借箭","关羽":"关羽·青龙偃月斩","曹操":"曹操·短歌行","司马懿":"司马懿·鹰视狼顾",
 "孙权":"孙权·坐断东南","周瑜":"周瑜·赤壁火攻","吕布":"吕布·天下无双","貂蝉":"貂蝉·闭月离间",
-"外卖骑手":"骑手·风雨无阻","程序员":"程序员·一键上线","考研学姐":"学姐·金榜题名","篮球队长":"队长·绝杀三分",
-"夜班护士":"护士·守夜天使","消防员":"消防员·逆行者","早餐摊主":"摊主·第一笼包子","菜场摊主":"摊主·新鲜直达",
-"沪上歌女":"歌女·夜上海","黄包车夫":"车夫·跑赢清晨","京剧武生":"武生·满堂彩","说书先生":"先生·醒木惊堂",
-"镖局镖师":"镖师·镖在人在","江湖女侠":"女侠·剑走江湖","学堂少女":"少女·新世界","报社记者":"记者·头版头条"});
+"外卖骑手":"陈小峰·风雨无阻","程序员":"林一舟·一键上线","考研学姐":"苏晚晴·金榜题名","篮球队长":"高子昂·绝杀三分",
+"夜班护士":"沈静宜·守夜天使","消防员":"赵向阳·逆行者","早餐摊主":"刘桂香·第一笼包子","菜场摊主":"王秀兰·新鲜直达",
+"沪上歌女":"沈玉兰·夜上海","黄包车夫":"李阿根·跑赢清晨","京剧武生":"韩小楼·满堂彩","说书先生":"吴敬堂·醒木惊堂",
+"镖局镖师":"雷震山·镖在人在","江湖女侠":"柳如霜·剑走江湖","学堂少女":"方小满·新世界","报社记者":"陆文渊·头版头条"});
 function powerOf(c){if(typeof effStats!=="function")return c.stats.reduce((a,b)=>a+b,0);
  return effStats(c).reduce((a,b)=>a+b,0)+effTier(c)*90+(starOf(c)-1)*40;}
 function tierOf(c){return {N:0,R:1,SR:2,SSR:3,UR:4}[(typeof effRarity==="function")?effRarity(c):c.rarity]||0;}
@@ -65,7 +82,7 @@ function starOf(c){return Math.max(1,Math.min(5,(save.stars||{})[cardKey(c)]||1)
 function copiesOf(c){let n=0;for(const k in (save.copies||{}))if(k.split("|")[0]===c.name)n+=save.copies[k];return n;} /* 同名任意稀有度都是升星材料, 高稀有也养得动 */
 function canFuse(c){const st=starOf(c);return st<5&&copiesOf(c)>=STAR_NEED[st+1];}
 function fuseCard(c){if(!canFuse(c))return false;save.stars[cardKey(c)]=starOf(c)+1;persist();
-  loopMigrate();save.themeTokens=(save.themeTokens||0)+1;toasts.push({text:"🎟 升星得主题券+1（现有 "+save.themeTokens+"）",until:performance.now()+3200});toasts.push({text:"⭐ 合成升星！"+c.name+" "+starOf(c)+"星·"+STAR_STAGE[starOf(c)],until:performance.now()+3200});
+  loopMigrate();save.themeTokens=(save.themeTokens||0)+1;toasts.push({text:"🎟 升星得主题券+1（现有 "+save.themeTokens+"）",until:performance.now()+3200});toasts.push({text:"⭐ 合成升星！"+dispName(c)+" "+starOf(c)+"星·"+STAR_STAGE[starOf(c)],until:performance.now()+3200});
   sfx.chime();burst(W*0.5,H*0.36,"#ffd76e",60,4.2);checkAch(null);return true;}
 function migrateCopies(){save.copies=save.copies||{};save.stars=save.stars||{};
   for(const k in save.dex)if(!save.copies[k])save.copies[k]=1;
@@ -117,12 +134,12 @@ function allocStat(c,i,n){save.growth=save.growth||{};const g=growthOf(c).slice(
  const can=Math.min(n,save.attrPts||0,40-g[i]);if(can<=0){sfx.pop();return 0;}
  const beforeT=traitsOf(c).length;g[i]+=can;save.growth[c.name]=g;save.attrPts-=can;persist();
  const afterT=traitsOf(c);
- if(afterT.length>beforeT){toasts.push({text:"✦ "+c.name+" 解锁特性 · "+afterT[afterT.length-1]+"(等阶不变)",until:performance.now()+3600});
+ if(afterT.length>beforeT){toasts.push({text:"✦ "+dispName(c)+" 解锁特性 · "+afterT[afterT.length-1]+"(等阶不变)",until:performance.now()+3600});
    sfx.sting(c.rarity);burst(W*0.5,H*0.34,RAR[c.rarity].color,70,4.6);if(navigator.vibrate)navigator.vibrate([50,40,90]);}
  else sfx.chime();return can;}
 function resetGrowth(c){const tot=growthTotal(c);if(!tot)return;save.attrPts=(save.attrPts||0)+tot;
  delete save.growth[c.name];persist();sfx.pop();
- toasts.push({text:c.name+" 加点已重置, 返还 "+tot+" 点",until:performance.now()+2600});}
+ toasts.push({text:dispName(c)+" 加点已重置, 返还 "+tot+" 点",until:performance.now()+2600});}
 if(!save.growthMig){save.growthMig=1;save.attrPts=(save.attrPts||0)+Math.min(120,save.draws||0);persist();}
 
 function rng(seed){let a=seed>>>0;return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
@@ -163,17 +180,17 @@ const PACKS=[
  {id:"sg_lucky",world:"sanguo",lv:4,name:"三国幸运包",desc:"SR以上概率提升",cd:1800,pool:["诸葛亮","关羽","曹操","司马懿","孙权","周瑜","吕布","貂蝉"],boost:0.01},
  {id:"sg_coll",world:"sanguo",lv:8,name:"三国集齐包",desc:"集齐三国八杰",cd:1800,pool:["诸葛亮","关羽","曹操","司马懿","孙权","周瑜","吕布","貂蝉"],boost:0.004},
  {id:"xs_basic",world:"xianshi",lv:7,name:"现实基础包",desc:"现实全图鉴随机",cd:300,pool:["外卖骑手","程序员","考研学姐","篮球队长","夜班护士","消防员","早餐摊主","菜场摊主"],boost:0},
- {id:"xs_city",world:"xianshi",lv:7,name:"都市包",desc:"骑手 · 程序员",cd:900,pool:["外卖骑手","程序员"],boost:0},
- {id:"xs_school",world:"xianshi",lv:8,name:"校园包",desc:"学姐 · 篮球队长",cd:900,pool:["考研学姐","篮球队长"],boost:0},
- {id:"xs_work",world:"xianshi",lv:9,name:"职场包",desc:"护士 · 消防员",cd:900,pool:["夜班护士","消防员"],boost:0},
- {id:"xs_street",world:"xianshi",lv:10,name:"市井包",desc:"早餐 · 菜场烟火",cd:900,pool:["早餐摊主","菜场摊主"],boost:0.002},
+ {id:"xs_city",world:"xianshi",lv:7,name:"都市包",desc:"陈小峰 · 林一舟",cd:900,pool:["外卖骑手","程序员"],boost:0},
+ {id:"xs_school",world:"xianshi",lv:8,name:"校园包",desc:"苏晚晴 · 高子昂",cd:900,pool:["考研学姐","篮球队长"],boost:0},
+ {id:"xs_work",world:"xianshi",lv:9,name:"职场包",desc:"沈静宜 · 赵向阳",cd:900,pool:["夜班护士","消防员"],boost:0},
+ {id:"xs_street",world:"xianshi",lv:10,name:"市井包",desc:"刘桂香 · 王秀兰",cd:900,pool:["早餐摊主","菜场摊主"],boost:0.002},
  {id:"xs_lucky",world:"xianshi",lv:7,name:"现实幸运包",desc:"SR以上概率提升",cd:1800,pool:["外卖骑手","程序员","考研学姐","篮球队长","夜班护士","消防员","早餐摊主","菜场摊主"],boost:0.01},
  {id:"xs_coll",world:"xianshi",lv:11,name:"现实集齐包",desc:"集齐人间八景",cd:1800,pool:["外卖骑手","程序员","考研学姐","篮球队长","夜班护士","消防员","早餐摊主","菜场摊主"],boost:0.004},
  {id:"mg_basic",world:"minguo",lv:10,name:"民国基础包",desc:"民国全图鉴随机",cd:300,pool:["沪上歌女","黄包车夫","京剧武生","说书先生","镖局镖师","江湖女侠","学堂少女","报社记者"],boost:0},
- {id:"mg_hu",world:"minguo",lv:10,name:"沪上包",desc:"歌女 · 黄包车夫",cd:900,pool:["沪上歌女","黄包车夫"],boost:0},
- {id:"mg_li",world:"minguo",lv:11,name:"梨园包",desc:"武生 · 说书先生",cd:900,pool:["京剧武生","说书先生"],boost:0},
- {id:"mg_jiang",world:"minguo",lv:12,name:"江湖包",desc:"镖师 · 女侠",cd:900,pool:["镖局镖师","江湖女侠"],boost:0},
- {id:"mg_xue",world:"minguo",lv:13,name:"学堂包",desc:"少女 · 报社记者",cd:900,pool:["学堂少女","报社记者"],boost:0.002},
+ {id:"mg_hu",world:"minguo",lv:10,name:"沪上包",desc:"沈玉兰 · 李阿根",cd:900,pool:["沪上歌女","黄包车夫"],boost:0},
+ {id:"mg_li",world:"minguo",lv:11,name:"梨园包",desc:"韩小楼 · 吴敬堂",cd:900,pool:["京剧武生","说书先生"],boost:0},
+ {id:"mg_jiang",world:"minguo",lv:12,name:"江湖包",desc:"雷震山 · 柳如霜",cd:900,pool:["镖局镖师","江湖女侠"],boost:0},
+ {id:"mg_xue",world:"minguo",lv:13,name:"学堂包",desc:"方小满 · 陆文渊",cd:900,pool:["学堂少女","报社记者"],boost:0.002},
  {id:"mg_lucky",world:"minguo",lv:10,name:"民国幸运包",desc:"SR以上概率提升",cd:1800,pool:["沪上歌女","黄包车夫","京剧武生","说书先生","镖局镖师","江湖女侠","学堂少女","报社记者"],boost:0.01},
  {id:"mg_coll",world:"minguo",lv:14,name:"民国集齐包",desc:"集齐旧时光八景",cd:1800,pool:["沪上歌女","黄包车夫","京剧武生","说书先生","镖局镖师","江湖女侠","学堂少女","报社记者"],boost:0.004}];
 const PACK=Object.fromEntries(PACKS.map(x=>[x.id,x]));
@@ -308,8 +325,8 @@ function drawOne(pack,floorR){
   if(isNew)save.dex[card.name+"|"+rarity]=seed;else save.dust+=rarity==="N"?1:rarity==="R"?5:rarity==="SR"?30:100;
   save.copies[cardKey(card)]=(save.copies[cardKey(card)]||0)+1; /* 同卡累积, 合成升星材料 */
   card.copies=save.copies[cardKey(card)];card.star=starOf(card);card.canFuse=canFuse(card);
-  if(card.canFuse)toasts.push({text:"⭐ "+card.name+" 同卡×"+card.copies+" 可合成升"+(card.star+1)+"星·"+STAR_STAGE[card.star+1]+"（图鉴点卡）",until:performance.now()+3400});
-  {const fs=foilStyleOf(card);if(fs!==FOIL[rarity].type)toasts.push({text:"✦ 异款闪卡 · "+card.name+" "+fs,until:performance.now()+3400});}
+  if(card.canFuse)toasts.push({text:"⭐ "+dispName(card)+" 同卡×"+card.copies+" 可合成升"+(card.star+1)+"星·"+STAR_STAGE[card.star+1]+"（图鉴点卡）",until:performance.now()+3400});
+  {const fs=foilStyleOf(card);if(fs!==FOIL[rarity].type)toasts.push({text:"✦ 异款闪卡 · "+dispName(card)+" "+fs,until:performance.now()+3400});}
   {const gain=2+(isNew?0:{N:3,R:6,SR:15,SSR:40,UR:100}[rarity]);save.attrPts=(save.attrPts||0)+gain;card.attrGain=gain;} /* 属性点: 每抽+2, 重复转化加点 */
   card.expGain=EXP_PER_DRAW[rarity]||3;save.exp+=card.expGain; /* 抽卡加经验: N3/R7/SR25/SSR80/UR200 */
   save.log.unshift({t:Date.now(),pack,seed,rarity,name:card.name,isNew});
@@ -515,22 +532,22 @@ Object.assign(STORY,{
 "周瑜":"周瑜少年得志，与孙策总角之交，娶小乔，任大都督。赤壁一把火烧退曹操八十万军。'曲有误，周郎顾'，他是儒将，也是那个时代最耀眼的年轻人。",
 "吕布":"人中吕布，马中赤兔。虎牢关前三英战吕布，他以一敌三不落下风。勇则勇矣，却反复无常，最终白门楼殒命。无双的武艺，配不上无双的忠诚。",
 "貂蝉":"貂蝉闭月之貌，王允连环计中她周旋于董卓吕布之间，离间成功，董卓伏诛。她是乱世里被当作棋子的人，却以一己之力改了天下走向。",
-"外卖骑手":"下雨天订单爆满，他披着雨衣穿过霓虹街道，保温箱里是别人等着的热饭。超时要扣钱，爬楼要快跑。城市睡了，他还在路上——每一份准时送达，都是平凡人的英雄主义。",
-"程序员":"深夜的工位只剩他的屏幕亮着，猫在键盘边睡着了。改完最后一个bug，城市的灯一盏盏熄灭。他写的代码跑在千万人的手机里，自己却只想吃一碗热面。",
-"考研学姐":"图书馆开馆她就来，闭馆她才走。书摞得比人高，笔记写满三本。没人知道她能不能考上，她只知道：今天比昨天多背了五十个单词，这就够了。",
-"篮球队长":"最后一节还剩十秒，球传到他手里。整个球场安静下来，他起跳、出手——青春就是这样，不问结果，先投了再说。进不进，都是他的青春。",
-"夜班护士":"凌晨三点的病房，她轻手轻脚查房，给睡着的病人掖好被角。监护仪滴滴响，她比谁都清醒。守护安睡的人，是她每个夜晚的工作，也是她的温柔。",
-"消防员":"警铃一响，他三十秒穿好战斗服冲上车。别人往外跑，他往火里冲。训练场上的水柱冲多远，火场里他就敢走多深。逆行的人，背影最帅。",
-"早餐摊主":"凌晨四点她就起来发面，六点第一笼包子出锅，蒸汽暖了整条街。熟客不用开口，她就知道谁要豆浆谁要粥。一座城市的清晨，是从她的摊子开始的。",
-"菜场摊主":"天不亮她就去批发市场挑菜，摊位摆得整整齐齐，青菜带着露水。她记得每个老顾客的口味，称永远给足。生活的滋味，一半在她的摊子上。",
-"沪上歌女":"百乐门的灯亮起来，她穿着旗袍站在麦克风前，一曲唱尽十里洋场的繁华与落寞。台下觥筹交错，她的眼里却有那个时代所有人的故事。",
-"黄包车夫":"清晨的石库门巷子里，他拉着黄包车跑过青石板路，汗巾搭在肩上。车上坐的是赶去上班的先生小姐，车下跑的是他一家人的生计。脚步不停，日子就有盼头。",
-"京剧武生":"后台镜子前勾好脸谱，练功房里枪花翻飞。台上一分钟，台下十年功，师父的话他记了十年。今晚这一出，他要让满堂彩为他响起来。",
-"说书先生":"茶馆里醒木一拍：上回书说到……满座茶客安静下来。他一个人就是千军万马，一把折扇扇出江湖风云。旧时光的娱乐，是听他讲一个下午的故事。",
-"镖局镖师":"镖旗一插，江湖让路。他走镖半生，靠的是信义二字：镖在人在，镖失人亡。院子里练刀的身影，是那个时代最硬的规矩。",
-"江湖女侠":"她一袭蓝衣站在渡口，剑未出鞘，气已先到。江湖儿女，快意恩仇，她走的路不问归期。船家说，这位女侠的剑，快得像江上的风。",
-"学堂少女":"银杏叶落满学堂的院子，她坐在石凳上读书，辫子垂在肩头。书里是新世界，她想走出去看看。那一代女学生，眼里有光，心里有远方。",
-"报社记者":"印刷机轰隆作响，他举着相机记录这个时代。报纸印出来，油墨味混着真相的味道。他跑遍大街小巷，只为让明天的人知道今天发生了什么。"});
+"外卖骑手":"陈小峰，下雨天订单爆满，他披着雨衣穿过霓虹街道，保温箱里是别人等着的热饭。超时要扣钱，爬楼要快跑。城市睡了，他还在路上——每一份准时送达，都是平凡人的英雄主义。",
+"程序员":"林一舟，深夜的工位只剩他的屏幕亮着，猫在键盘边睡着了。改完最后一个bug，城市的灯一盏盏熄灭。他写的代码跑在千万人的手机里，自己却只想吃一碗热面。",
+"考研学姐":"苏晚晴，图书馆开馆她就来，闭馆她才走。书摞得比人高，笔记写满三本。没人知道她能不能考上，她只知道：今天比昨天多背了五十个单词，这就够了。",
+"篮球队长":"高子昂，最后一节还剩十秒，球传到他手里。整个球场安静下来，他起跳、出手——青春就是这样，不问结果，先投了再说。进不进，都是他的青春。",
+"夜班护士":"沈静宜，凌晨三点的病房，她轻手轻脚查房，给睡着的病人掖好被角。监护仪滴滴响，她比谁都清醒。守护安睡的人，是她每个夜晚的工作，也是她的温柔。",
+"消防员":"赵向阳，警铃一响，他三十秒穿好战斗服冲上车。别人往外跑，他往火里冲。训练场上的水柱冲多远，火场里他就敢走多深。逆行的人，背影最帅。",
+"早餐摊主":"刘桂香，凌晨四点她就起来发面，六点第一笼包子出锅，蒸汽暖了整条街。熟客不用开口，她就知道谁要豆浆谁要粥。一座城市的清晨，是从她的摊子开始的。",
+"菜场摊主":"王秀兰，天不亮她就去批发市场挑菜，摊位摆得整整齐齐，青菜带着露水。她记得每个老顾客的口味，称永远给足。生活的滋味，一半在她的摊子上。",
+"沪上歌女":"沈玉兰，百乐门的灯亮起来，她穿着旗袍站在麦克风前，一曲唱尽十里洋场的繁华与落寞。台下觥筹交错，她的眼里却有那个时代所有人的故事。",
+"黄包车夫":"李阿根，清晨的石库门巷子里，他拉着黄包车跑过青石板路，汗巾搭在肩上。车上坐的是赶去上班的先生小姐，车下跑的是他一家人的生计。脚步不停，日子就有盼头。",
+"京剧武生":"韩小楼，后台镜子前勾好脸谱，练功房里枪花翻飞。台上一分钟，台下十年功，师父的话他记了十年。今晚这一出，他要让满堂彩为他响起来。",
+"说书先生":"吴敬堂，茶馆里醒木一拍：上回书说到……满座茶客安静下来。他一个人就是千军万马，一把折扇扇出江湖风云。旧时光的娱乐，是听他讲一个下午的故事。",
+"镖局镖师":"雷震山，镖旗一插，江湖让路。他走镖半生，靠的是信义二字：镖在人在，镖失人亡。院子里练刀的身影，是那个时代最硬的规矩。",
+"江湖女侠":"柳如霜，她一袭蓝衣站在渡口，剑未出鞘，气已先到。江湖儿女，快意恩仇，她走的路不问归期。船家说，这位女侠的剑，快得像江上的风。",
+"学堂少女":"方小满，银杏叶落满学堂的院子，她坐在石凳上读书，辫子垂在肩头。书里是新世界，她想走出去看看。那一代女学生，眼里有光，心里有远方。",
+"报社记者":"陆文渊，印刷机轰隆作响，他举着相机记录这个时代。报纸印出来，油墨味混着真相的味道。他跑遍大街小巷，只为让明天的人知道今天发生了什么。"});
 const ART={
 "九尾狐":{f:"fox",hab:"forest",sky:["#160f33","#4d1e4d","#b84a6b"],b:"#d98243",d:"#6b2d14",l:"#ffe3ba",a:"#ffb35c"},
 "应龙":{f:"dragon",hab:"rain",sky:["#0d2b4d","#17617d","#7fd4c1"],b:"#3fa7a0",d:"#14586b",l:"#bff3e2",a:"#ffd76e",wing:1},
@@ -1034,7 +1051,7 @@ const WORLD_COLLS={shanhai:["全部","四象","瑞兽","凶兽","水族","飞禽
 function collMembers(coll){return SPECIES.map(v=>v[0]).filter(n=>coll==="全部"||(TAX[n]||[]).includes(coll));}
 function ownedNames(sv){return new Set(Object.keys((sv||save).dex).map(k=>k.split("|")[0]));}
 function collDone(sv,coll){const own=ownedNames(sv);return collMembers(coll).every(n=>own.has(n));}
-function taxLine(card){const t=TAX[card.name]||["万灵","走兽","土"];return WORLD_OF_NAME[card.name]==="shanhai"?t[0]+"卷 · "+t[1]+" · "+t[2]+"行":t[1]+" · "+t[0]+" · "+t[2]+"行";}
+function taxLine(card){const t=TAX[card.name]||["万灵","走兽","土"],w=WORLD_OF_NAME[card.name],r=personRole(card);const sr=w==="sanguo"?r.split(" · ").pop():r.split(" · ")[0];return sr+" · "+(w==="shanhai"?t[1]:t[0])+" · "+t[2]+"行";}
 /* v0.9 多款式闪卡: 稀有度定工艺档, 每档再分异款(种子确定, 同卡永远同款), 异款更稀有 */
 const FOIL_STYLES={N:[["哑光",70],["宣纸纹",100]],R:[["普闪",65],["银箔闪",100]],
  SR:[["碎闪",50],["碎钻闪",80],["星尘闪",100]],SSR:[["逆闪",50],["鎏金逆闪",80],["浮雕逆闪",100]],
@@ -1397,7 +1414,7 @@ function drawCard(card,cx,cy,w,now,mini){
     ctx.fillStyle=mf;ctx.fillRect(x,ay+ah-16,w,16);ctx.restore();
     drawHolo(card,x,ay,w,ah,now);
     drawCardFoil(card,x,y,w,h,x,ay,w,ah,now);
-    text(card.name,cx,y+h*0.612,w*0.175,"#1d2733","center",true,SERIF);
+    text(dispName(card),cx,y+h*0.612,Math.min(w*0.175,w*0.62/Math.max(2,dispName(card).length)),"#1d2733","center",true,SERIF);
     starPips(cx,y+h*0.712,st,Math.max(2.2,w*0.032),now,"center");
     text(er+" "+st+"星"+(cp>1?" ×"+cp:""),cx,y+h*0.792,Math.max(8,w*0.13),rc.color,"center",true);
     if(card.isNew){ctx.fillStyle="#c2185b";ctx.beginPath();ctx.arc(x+w-10,y+12,8,0,6.29);ctx.fill();
@@ -1408,7 +1425,7 @@ function drawCard(card,cx,cy,w,now,mini){
     return;}
   const u=w/320,topY=y+h*0.034;
 
-  text(card.name,ix,topY+h*0.040,Math.min(w*0.078,h*0.048),"#1d2733","left",true,SERIF);
+  text(dispName(card),ix,topY+h*0.040,Math.min(w*0.078,h*0.048),"#1d2733","left",true,SERIF);
   starPips(x+w-pad,topY,st,5.4*u,now,"right");
   text(er+" · "+rarLabel(card),x+w-pad,topY+h*0.046,(tierOf(card)>=3?15:13)*u,rc.color,"right",true,SERIF);
   const ax=x,ay=y+h*0.122,aw=w,ah=h*0.495;
@@ -1432,7 +1449,7 @@ function drawCard(card,cx,cy,w,now,mini){
   text(cul[0],px+2*u,py+ph*0.28,9.5*u,"rgba(71,85,105,.95)","left",false,SERIF);
   ctx.strokeStyle="rgba(120,90,40,.30)";ctx.lineWidth=1;rr(px+pw-40*u,py+ph*0.28-8*u,31*u,16*u,8*u);ctx.stroke();
   text("全文 ›",px+pw-24.5*u,py+ph*0.28+0.5,8*u,"rgba(255,215,110,.85)","center");
-  ctx.font=(10.5*u)+"px "+SERIF;let brief=cul[2];
+  ctx.font=(10.5*u)+"px "+SERIF;let brief=dispName(card)+" · "+cul[2];
   while(brief.length>4&&ctx.measureText(brief).width>pw-6*u)brief=brief.slice(0,-1);
   if(brief.length<cul[2].length)brief=brief.slice(0,-1)+"…";
   text(brief,px+2*u,py+ph*0.70,11.5*u,"#1e293b","left",false,SERIF);
@@ -1799,7 +1816,7 @@ async function saveShare(){
       const blob=await (await fetch(shareURL)).blob();
       const file=new File([blob],"shanhai-"+shareCard.name+"-"+shareCard.rarity+".png",{type:"image/png"});
       if(navigator.canShare({files:[file]})){
-        await navigator.share({files:[file],title:"山海万灵 · "+shareCard.name});return;}}
+        await navigator.share({files:[file],title:"山海万灵 · "+dispName(shareCard)});return;}}
   }catch(e){if(e&&e.name==="AbortError")return;}
   downloadShare();
 }
@@ -1818,7 +1835,7 @@ let growthCard=null;
 function drawGrowth(now){
   const card=growthCard||storyCard;if(!card){view="home";return;}
   const cx=W*0.5,safeB=Math.round(H*0.87),er=effRarity(card),rc=RAR[er],g=growthOf(card),tot=growthTotal(card);
-  pageTitle(card.name+" · 加点","属性分化 · 低阶不升高阶");
+  pageTitle(dispName(card)+" · 加点","属性分化 · 低阶不升高阶");
   text("等阶 "+er+" · "+rarLabel(card)+" 天生固定"+(schoolOf(card)?" · "+schoolOf(card):""),cx,H*0.142,13,rc.color,"center",true,SERIF);
   text("评级 "+gradeOf(card)+" · 战力 "+powerOf(card)+" · "+starOf(card)+"星"+STAR_STAGE[starOf(card)]+"(每星全维+9%)",cx,H*0.166,12,"#8A6414","center",true,SERIF);
   text("可用属性点 "+(save.attrPts||0)+" · 已加 "+tot+" 点",cx,H*0.188,11.5,"#4A4438");
@@ -1898,13 +1915,13 @@ function drawStory(now){
   /* 评级大字压图右上: SSS/SS/S 一眼分档(学100抽总分大字) */
   ctx.save();ctx.shadowColor="rgba(0,0,0,.65)";ctx.shadowBlur=8;
   text(gradeOf(card),ix+iw-4,artY+30,tier>=3?34:27,rc.color,"right",true,SERIF);
-  text(card.name,ix+2,artY+artDrawH-52,29*s,"#fff","left",true,SERIF);
+  text(dispName(card),ix+2,artY+artDrawH-52,29*s,"#fff","left",true,SERIF);
   text("战力 "+powerOf(card),ix+iw-2,artY+artDrawH-52,17*s,rc.color,"right",true,SERIF);
   ctx.restore();
   starPips(ix+28,artY+artDrawH-24,st,4.4,now,"center");
   text(st+"星·"+STAR_STAGE[st]+" 同卡×"+cp+(st<5?"/"+STAR_NEED[st+1]+"升"+(st+1)+"星":" 已满星")+(W>350?" · 加点"+growthTotal(card):""),ix+60,artY+artDrawH-24,W>350?11.5:10.5,"#ffd76e","left",true);
   let y=artY+artDrawH+4;
-  text(taxLine(card)+" · "+card.era,ix,y+7,11,"#6B6455","left");
+  text(taxLine(card),ix,y+7,11,"#6B6455","left");
   text(ecoRole(card),ix+iw,y+7,11,"#2E6B4F","right",true);
   y+=16;
   /* 双栏: 左雷达数字环绕 右档案小行 */
@@ -1961,8 +1978,8 @@ function drawStory(now){
     const pw=cw,px=x,lines=Math.ceil(story.length/Math.max(10,Math.floor((pw-44)/15))),ph=Math.min(H*0.8,120+lines*25+76),py=(H-ph)/2;
     ctx.fillStyle="#FBF7EA";rr(px,py,pw,ph,18);ctx.fill();
     ctx.strokeStyle=rc.color;ctx.lineWidth=1.5;rr(px,py,pw,ph,18);ctx.stroke();
-    text(card.name+" · 典故",cx,py+36,20,INK,"center",true,SERIF);
-    text(cul[0]+" · 象征"+cul[1],cx,py+62,12,"#7A7260");
+    text(dispName(card)+" · 典故",cx,py+36,20,INK,"center",true,SERIF);
+    text(personRole(card)+" · "+cul[0]+" · 象征"+cul[1],cx,py+62,12,"#7A7260");
     wrapText(story,px+22,py+96,pw-44,15,"#33302A",25,"left");
     text("典故为通俗演绎 · 出自中华典籍",cx,py+ph-54,10.5,"#7d8aa0");
     text("✕",px+pw-24,py+30,16,"#7A7260","center",true);
@@ -2056,7 +2073,7 @@ function draw(now){
         text("十连结果",cx,H*0.065,26,"#ffd76e","center",true);
         text("点卡翻开 · 再点看典故 · 已翻 "+tenFlip.filter(v=>v>0).length+"/10",cx,H*0.105,13.5,"#9fb0c3");
         {const best=a.cards.reduce((m,c)=>RARITIES.findIndex(r=>r.k===c.rarity)>RARITIES.findIndex(r=>r.k===m.rarity)?c:m,a.cards[0]);
-         if(tenFlip.every(v=>v>0))text("本包最佳 · "+best.rarity+" "+best.name,cx,H*0.145,14,RAR[best.rarity].color,"center",true);}
+         if(tenFlip.every(v=>v>0))text("本包最佳 · "+best.rarity+" "+dispName(best),cx,H*0.145,14,RAR[best.rarity].color,"center",true);}
         a.cards.forEach((c,i)=>{const col=i%5,row=(i/5)|0;
           const ccx=W*0.196+col*W*0.152,ccy=H*0.30+row*H*0.175,cw=W*0.145;
           const fp=tenFlip[i]?Math.min(1,(now-tenFlip[i])/REVEAL_MS[c.rarity]):0;
@@ -2215,7 +2232,7 @@ function draw(now){
     pageTitle("记录","每抽必记 · 总抽 "+save.draws);
     text("N "+save.counts.N+" · R "+save.counts.R+" · SR "+save.counts.SR+" · SSR "+save.counts.SSR+" · UR "+save.counts.UR,23,H*0.125,13,"#7A7260","left",true,SERIF);
     save.log.slice(0,14).forEach((e,i)=>{const d=new Date(e.t);
-      text((save.draws-i)+". "+e.rarity+" "+e.name+(e.isNew?" NEW":"")+" · "+(e.pack==="ten"?"十连":"单抽")+" · "+
+      text((save.draws-i)+". "+e.rarity+" "+dispName(e.name)+(e.isNew?" NEW":"")+" · "+(e.pack==="ten"?"十连":"单抽")+" · "+
         (d.getMonth()+1)+"/"+d.getDate()+" "+String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0"),
         W*0.08,H*0.16+i*H*0.034,13.5,RAR[e.rarity].dark,"left");});
     if(!save.log.length)text("还没有抽卡记录，去开一包吧",cx,H*0.34,15,"#7A7260");
