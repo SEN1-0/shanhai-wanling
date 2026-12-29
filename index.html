@@ -38,7 +38,13 @@ const KEY="shanhai-wanling-v02";
 let save={draws:0,log:[],dex:{},counts:{N:0,R:0,SR:0,SSR:0,UR:0},sinceSSR:0,dust:0,ach:{},exp:0,muted:false,tenCount:0,packs:10,chests:0,chestLv:1,starred:{},market:{},giftDay:'',giftCount:0,copies:{},stars:{},attrPts:0,growth:{},growthMig:0};
 try{const s=JSON.parse(localStorage.getItem(KEY)||localStorage.getItem("shanhai-wanling-v01"));if(s&&typeof s==="object")save=Object.assign(save,s);}catch(e){}
 function persist(){try{localStorage.setItem(KEY,JSON.stringify(save));}catch(e){}}
-function level(){return 1+Math.floor(Math.sqrt(save.exp/60));}
+/* 等级无上限(Yi 2026-12-29): 累计经验曲线 expForLevel(L)=60*(L-1)^2, 本级升下一级需 60*(2L-1), 永远有下一级 */
+const EXP_PER_DRAW={N:3,R:7,SR:25,SSR:80,UR:200};
+function expForLevel(L){return 60*(L-1)*(L-1);}
+function expNeed(L){return expForLevel(L+1)-expForLevel(L);} /* =60*(2L-1): Lv1→2需60, 10→11需1140, 50→51需5940, 100→101需11940 */
+function level(){return 1+Math.floor(Math.sqrt(Math.max(0,save.exp||0)/60));}
+function levelInfo(){const lv=level(),cur=Math.max(0,save.exp||0)-expForLevel(lv),need=expNeed(lv);
+  return {lv,cur,need,remain:need-cur,prog:Math.min(1,cur/need)};}
 /* ---------- 同卡合成升星养成 v0.8: 初阶抽到, 同卡累积合成解锁高级阶段 ----------
    星级/阶段: 1星初阶(抽到即得) 2星进阶(累计2张) 3星高阶(累计4张) 4星完全体(累计7张) 5星神话体(累计11张)
    即升星额外需同卡 1/2/3/4 张; 每星六维+4%, 3星起光环, 5星神话金环+冠冕光. 概率不变明示, 靠重复卡养成不靠付费. */
@@ -121,7 +127,7 @@ const PACKS=[
 const PACK=Object.fromEntries(PACKS.map(x=>[x.id,x]));
 /* 等级动态概率: 权重随等级指数插值(原创参数), 实时面板明示 */
 function liveOdds(){
-  const t=Math.min(1,(level()-1)/99),w0=[6000,2750,900,300,50],w1=[4500,3500,1400,500,100]; /* v0.8概率放宽: SR9%/SSR3%/UR0.5%起, 升星养成够得着 */
+  const t=1-Math.exp(-(level()-1)/45) /* 渐近提升, 等级无上限概率永续微涨不封顶 */,w0=[6000,2750,900,300,50],w1=[4500,3500,1400,500,100]; /* v0.8概率放宽: SR9%/SSR3%/UR0.5%起, 升星养成够得着 */
   const w=w0.map((a,i)=>Math.exp(Math.log(a)+(Math.log(w1[i])-Math.log(a))*t));
   const sum=w.reduce((a,b)=>a+b,0);return w.map(x=>x/sum);}
 function makeCard(seed,rarity,pool,forceName){
@@ -152,7 +158,7 @@ function rollRarity(packId){
 }
 /* ---------- 成就 ---------- */
 const ACH=[
- ["first","初撕万灵包","完成第1次抽卡",s=>s.draws>=1,10],
+ ["first","初开万灵包","完成第1次抽卡",s=>s.draws>=1,10],
  ["d10","小试身手","累计抽卡10次",s=>s.draws>=10,20],
  ["d50","渐入佳境","累计抽卡50次",s=>s.draws>=50,40],
  ["d100","百抽不倦","累计抽卡100次",s=>s.draws>=100,80],
@@ -178,6 +184,10 @@ const ACH=[
  ["pity","保底守护者","吃满60抽保底",s=>s._pityHit===true,80],
  ["lv5","小有成就","达到Lv.5",s=>level()>=5,60],
  ["lv10","万灵之友","达到Lv.10",s=>level()>=10,150],
+ ["lv25","山海行者","达到Lv.25",s=>level()>=25,400],
+ ["lv50","万灵宗师","达到Lv.50",s=>level()>=50,1000],
+ ["lv100","山海传说","达到Lv.100",s=>level()>=100,3000],
+ ["lv250","无量万灵","达到Lv.250(等级无上限)",s=>level()>=250,10000],
  ["market1","逛市场","在市场领取1个主题包",s=>!!s._market,30],
  ["star1","心头好","收藏标星1张卡",s=>Object.keys(s.starred||{}).length>=1,20],
  ["chest1","开宝箱","开启1个升级宝箱",s=>!!s._chest,30],
@@ -216,7 +226,7 @@ function drawOne(pack,floorR){
   if(card.canFuse)toasts.push({text:"⭐ "+card.name+" 同卡×"+card.copies+" 可合成升"+(card.star+1)+"星·"+STAR_STAGE[card.star+1]+"（图鉴点卡）",until:performance.now()+3400});
   {const fs=foilStyleOf(card);if(fs!==FOIL[rarity].type)toasts.push({text:"✦ 异款闪卡 · "+card.name+" "+fs,until:performance.now()+3400});}
   {const gain=2+(isNew?0:{N:3,R:6,SR:15,SSR:40,UR:100}[rarity]);save.attrPts=(save.attrPts||0)+gain;card.attrGain=gain;} /* 属性点: 每抽+2, 重复转化加点 */
-  save.exp+=rarity==="N"?2:rarity==="R"?5:rarity==="SR"?20:60;
+  card.expGain=EXP_PER_DRAW[rarity]||3;save.exp+=card.expGain; /* 抽卡加经验: N3/R7/SR25/SSR80/UR200 */
   save.log.unshift({t:Date.now(),pack,seed,rarity,name:card.name,isNew});
   if(save.log.length>300)save.log.length=300;
   if(pity&&(rarity==="SSR"||rarity==="UR"))save._pityHit=true;
@@ -1448,24 +1458,49 @@ function drawPack(now,tearP,packId){
   ctx.beginPath();ctx.moveTo(px+10,py+ph*0.115);ctx.lineTo(px+pw-10,py+ph*0.115);ctx.stroke();ctx.setLineDash([]);
   ctx.restore();
   if(tearP>0){
-    const tx=px+pw*tearP;
-    ctx.fillStyle=PAPER;ctx.beginPath();ctx.moveTo(px,py+ph*0.115);
-    for(let i=0;i<=20;i++){const fx=px+(tx-px)*i/20;ctx.lineTo(fx,py+ph*0.115+Math.sin(i*2.7)*4+tearP*7);}
-    ctx.lineTo(tx,py+ph*0.20);ctx.lineTo(px,py+ph*0.20);ctx.closePath();ctx.fill();
-    ctx.save();ctx.translate(tx,py+ph*0.12);ctx.rotate(-tearP*0.9);
-    ctx.fillStyle="#4A3B8F";rr(-pw*0.16,-ph*0.085,pw*0.17,ph*0.085,8);ctx.fill();ctx.restore();
-    ctx.fillStyle="#fff";ctx.beginPath();ctx.arc(tx,py+ph*0.13,4.5,0,6.29);ctx.fill();
+    const tx=px+pw*tearP,ty=py+ph*0.115;
+    /* 撕口透光: 里面等阶未知的金光先漏出来, 越撕越亮 */
+    ctx.save();const lg=ctx.createLinearGradient(px,ty,tx,ty);
+    lg.addColorStop(0,"rgba(242,217,140,0)");lg.addColorStop(1,"rgba(242,217,140,"+(0.35+0.5*tearP)+")");
+    ctx.fillStyle=lg;ctx.fillRect(px,ty-3,tx-px,7);ctx.restore();
+    /* 已撕开的锯齿纸边 */
+    ctx.fillStyle=PAPER;ctx.beginPath();ctx.moveTo(px,ty);
+    for(let i=0;i<=24;i++){const fx=px+(tx-px)*i/24;ctx.lineTo(fx,ty+Math.sin(i*2.7)*3.5+((i%2)?3:-1));}
+    ctx.lineTo(tx,py+ph*0.19);ctx.lineTo(px,py+ph*0.19);ctx.closePath();ctx.fill();
+    ctx.strokeStyle="rgba(184,134,43,.65)";ctx.lineWidth=1.2;ctx.beginPath();
+    for(let i=0;i<=24;i++){const fx=px+(tx-px)*i/24,fy=ty+Math.sin(i*2.7)*3.5+((i%2)?3:-1);
+      i?ctx.lineTo(fx,fy):ctx.moveTo(fx,fy);}ctx.stroke();
+    /* 卷起的封口条跟手翻卷 */
+    ctx.save();ctx.translate(tx,ty);ctx.rotate(-0.25-tearP*1.05);
+    const fg=ctx.createLinearGradient(0,-ph*0.10,0,0);
+    fg.addColorStop(0,"#4A3B8F");fg.addColorStop(1,"#2B2148");ctx.fillStyle=fg;
+    rr(-pw*0.20,-ph*0.10,pw*0.21,ph*0.10,7);ctx.fill();
+    ctx.strokeStyle="rgba(242,217,140,.75)";ctx.lineWidth=1;rr(-pw*0.20,-ph*0.10,pw*0.21,ph*0.10,7);ctx.stroke();
+    ctx.restore();
+    /* 撕点星芒 */
+    ctx.save();ctx.translate(tx,ty);ctx.rotate(now/180);
+    ctx.fillStyle="#FFF3C4";const sr2=6+tearP*7;
+    ctx.beginPath();ctx.moveTo(0,-sr2);ctx.quadraticCurveTo(2,-2,sr2,0);ctx.quadraticCurveTo(2,2,0,sr2);
+    ctx.quadraticCurveTo(-2,2,-sr2,0);ctx.quadraticCurveTo(-2,-2,0,-sr2);ctx.fill();ctx.restore();
   }
   ctx.restore();
 }
 /* ---------- 撕包流程 ---------- */
 function startTear(ten,packId){
-  tearAnim={ten:!!ten,packId:packId||"basic",progress:0,phase:"tear",t0:performance.now(),card:null,cards:null,flipT:0,idx:0,flipped:false,summary:false};
+  /* Yi 2026-12-29: 单包直接滑着撕(无"直接撕开"按钮); 连抽点一下自动撕动画 */
+  tearAnim={ten:!!ten,auto:!!ten,packId:packId||"basic",progress:0,phase:"tear",t0:performance.now(),card:null,cards:null,flipT:0,idx:0,flipped:false,summary:false,spring:false,lastP:0};
   view="tear";sfx.click();
+}
+function tearFx(a,now){ /* 跟手撕的空中碎屑: 进度每跨一档在撕口喷铝箔星屑 */
+  const{pw,ph,px,py}=packGeom();
+  if(a.progress-a.lastP>0.06){a.lastP=a.progress;
+    burst(px+pw*a.progress,py+ph*0.115,"#F2D98C",5,1.6);
+    if(a.progress>0.24&&a.progress<0.3||a.progress>0.49&&a.progress<0.55||a.progress>0.74&&a.progress<0.8)sfx.pop();}
 }
 function finishTear(now){
   const a=tearAnim;if(!a||a.phase!=="tear")return;
-  a.phase="reveal";a.flipT=now;sfx.tear();
+  a.phase="burst";a.burstT0=now;a.progress=1;sfx.tear(); /* 空中爆开阶段, 之后才中央呈现 */
+  a.lvBefore=level();
   const n=a.ten?10:5; /* v1.1 一包5张, 十连=两包; 每包第5张为稀有位至少R */
   if(a.ten)save.tenCount++;
   a.cards=Array.from({length:n},(_,i)=>drawOne(a.packId,i%5===4));
@@ -1473,11 +1508,45 @@ function finishTear(now){
   if(a.ten){tenResults=a.cards;tenFlip=a.cards.map(()=>0);}
   a.best=a.cards.reduce((m,c)=>tierOf(c)>tierOf(m)?c:m,a.cards[0]);a.card=a.best;current=a.best;
   const best=a.cards.reduce((m,c)=>RARITIES.findIndex(r=>r.k===c.rarity)>RARITIES.findIndex(r=>r.k===m.rarity)?c:m,a.cards[0]);
+  a.expGain=a.cards.reduce((m,c)=>m+(c.expGain||0),0);
+  a.lvAfter=level();
+}
+function enterReveal(now){ /* 空中爆开结束 -> 最高阶中央呈现 */
+  const a=tearAnim;if(!a||a.phase!=="burst")return;
+  a.phase="reveal";a.flipT=now;const best=a.best;
   flashColor=RAR[best.rarity].color;
   flash=[0,0.12,0.5,0.9,1][tierOf(best)];
   revealBurst(best,W*0.5,H*0.42,0.8);
-  setTimeout(()=>sfx.sting(best.rarity),260);
+  sfx.sting(best.rarity);
+  if(a.lvAfter>a.lvBefore){toasts.push({text:"✦ 升级! Lv."+a.lvBefore+" → Lv."+a.lvAfter+"（+"+a.expGain+"经验 · 等级无上限）",until:now+3400});
+    burst(W*0.5,H*0.20,"#F2D98C",46,3.4);}
   if(navigator.vibrate&&(best.rarity==="SSR"||best.rarity==="UR"))navigator.vibrate([60,40,90]);
+}
+function drawBurst(now){ /* 统一空中撕开: 封口条飞天旋走, 包身坠落淡出, 卡背扇形冲天, 等阶光柱 */
+  const a=tearAnim,p=Math.min(1,(now-a.burstT0)/680),e=1-Math.pow(1-p,2);
+  const{pw,ph,px,py}=packGeom(),cx=W*0.5,bc=RAR[a.best.rarity].color,bt=tierOf(a.best);
+  ctx.save();const rg=ctx.createRadialGradient(cx,py+ph*0.3,10,cx,py+ph*0.3,W*0.7);
+  rg.addColorStop(0,bc);rg.addColorStop(1,"rgba(0,0,0,0)");
+  ctx.globalAlpha=[0.08,0.16,0.32,0.44,0.54][bt]*Math.sin(Math.min(1,p*1.15)*Math.PI*0.5);
+  ctx.fillStyle=rg;ctx.fillRect(0,0,W,H);ctx.restore();
+  if(bt>=2){ctx.save();ctx.globalAlpha=0.4*p;
+    const lg=ctx.createLinearGradient(cx,0,cx,H*0.8);lg.addColorStop(0,bc);lg.addColorStop(1,"rgba(0,0,0,0)");
+    ctx.fillStyle=lg;ctx.beginPath();ctx.moveTo(cx-18,0);ctx.lineTo(cx+18,0);
+    ctx.lineTo(cx+W*0.30,H*0.8);ctx.lineTo(cx-W*0.30,H*0.8);ctx.closePath();ctx.fill();ctx.restore();}
+  /* 卡背冲天扇开 */
+  const n=a.ten?10:5;
+  for(let i=0;i<n;i++){const t=(i-(n-1)/2)/Math.max(1,n-1);
+    const bx=cx+t*pw*1.15*e,by=py+ph*0.30-Math.sin(e*Math.PI)*(90-Math.abs(t)*36)-e*46;
+    ctx.save();ctx.translate(bx,by);ctx.rotate(t*0.85*e);ctx.globalAlpha=1-p*0.25;
+    ctx.translate(-bx,-by);drawCardBack(bx,by,Math.min(64,pw*0.30),now);ctx.restore();}
+  /* 包身坠落 */
+  ctx.save();ctx.globalAlpha=1-e*0.72;ctx.translate(0,e*e*130);ctx.translate(cx,py+ph/2);ctx.rotate(e*0.10);ctx.translate(-cx,-(py+ph/2));
+  drawPackFace(px,py+ph*0.115,pw,ph*0.885,a.packId,now,false);ctx.restore();
+  /* 封口条飞天 */
+  ctx.save();ctx.globalAlpha=1-p;ctx.translate(cx+e*70,py+ph*0.06-e*190);ctx.rotate(-e*1.15);
+  ctx.fillStyle="#2B2148";rr(-pw/2,-ph*0.055,pw,ph*0.11,8);ctx.fill();
+  ctx.strokeStyle="rgba(242,217,140,.8)";ctx.lineWidth=1.2;rr(-pw/2,-ph*0.055,pw,ph*0.11,8);ctx.stroke();ctx.restore();
+  if(p>=1)enterReveal(now);
 }
 /* ---------- v0.5 分享卡导出图: 离屏2x渲染PNG, 含典故/编号, Holo角度烘焙 ---------- */
 function makeShareImage(card){
@@ -1705,8 +1774,8 @@ function draw(now){
     text(save.muted?"✕":"♪",30,31,15,"#F2D98C","center",true);
     buttons.push({x:12,y:12,w:36,h:36,fn:()=>{save.muted=!save.muted;persist();if(!save.muted)sfx.pop();}});
     text(level()+" 级",58,30,14,INK,"left",true,SERIF);
-    const lvExp=(level()-1)*(level()-1)*60,nextExp=level()*level()*60;
-    const prog=Math.min(1,(save.exp-lvExp)/Math.max(1,nextExp-lvExp));
+    const li=levelInfo(),prog=li.prog;
+    text("经验 "+li.cur+" / "+li.need+" · 距 Lv."+(li.lv+1)+" 还差 "+li.remain,104,46,10.5,"#7A7260","left",false,SERIF);
     for(let i=0;i<10;i++){ctx.fillStyle=i<Math.round(prog*10)?"#4A7FD4":"rgba(38,33,61,.14)";
       rr(104+i*17,25,14,9,4.5);ctx.fill();}
     ctx.fillStyle="rgba(255,255,255,.75)";rr(W-104,16,88,28,14);ctx.fill();
@@ -1722,7 +1791,7 @@ function draw(now){
     drawPack(now,0);
     const{pw,ph,py}=packGeom();
     const bw3=Math.min(W-56,330),by=Math.min(py+ph+34,H-196);
-    btn(cx-bw3/2,by,bw3,56,"▶  撕一包 · 5张",()=>startTear(false),"#b7791f");
+    btn(cx-bw3/2,by,bw3,56,"▶  开一包 · 5张",()=>startTear(false),"#b7791f");
     const hw=(bw3-12)/2;
     btn(cx-bw3/2,by+66,hw,42,"十连 · 10张",()=>startTear(true),"#33415c");
     btn(cx+6,by+66,hw,42,"✦ 特殊卡",()=>{view="showcase";sfx.chime();},"#33415c");
@@ -1737,13 +1806,29 @@ function draw(now){
     const a=tearAnim;
     if(a.phase==="tear"){
       text(a.ten?"十连 · 两包":(PACK[a.packId]||PACK.basic).name,cx,84,26,INK,"center",true,SERIF);
+      if(a.auto){ /* 连抽: 点一下自动撕, 空中撕开动画自己走 */
+        const t=(now-a.t0-420)/950;
+        if(t>=0){const e=t<0.5?2*t*t:1-Math.pow(-2*t+2,2)/2;
+          a.progress=Math.min(1,e);tearFx(a,now);
+          if(t>=1){finishTear(now);}}
+      }else if(a.spring&&!drag){ /* 没撕过半松手: 封口弹回 */
+        a.progress*=0.82;a.lastP=a.progress;if(a.progress<0.01){a.progress=0;a.spring=false;}}
       drawPack(now,a.progress,a.packId);
       const{pw,ph,py}=packGeom();
-      ctx.fillStyle="rgba(38,33,61,.15)";rr(cx-pw/2,py+ph+28,pw,8,4);ctx.fill();
-      ctx.fillStyle="#B8862B";rr(cx-pw/2,py+ph+28,Math.max(8,pw*a.progress),8,4);ctx.fill();
-      text("横划撕开卡包",cx,py+ph+56,12.5,"#7A7260","center",false,SERIF);
-      const tbw=Math.min(W-56,330);
-      btn(cx-tbw/2,H-128,tbw,54,"▶  直接撕开",()=>{a.progress=1;finishTear(now);},"#b7791f");
+      if(a.auto){
+        text("连抽开启中…",cx,py+ph+52,13,"#7A7260","center",false,SERIF);
+      }else if(a.progress<0.02){ /* 滑撕引导: 指尖光点沿封口横滑 */
+        const gx=cx-pw*0.36+((now/1400)%1)*pw*0.72,gy=py+ph*0.115;
+        ctx.save();ctx.globalAlpha=0.9;ctx.fillStyle="#B8862B";
+        ctx.beginPath();ctx.arc(gx,gy,7,0,6.29);ctx.fill();
+        ctx.strokeStyle="rgba(184,134,43,.55)";ctx.lineWidth=2;
+        ctx.beginPath();ctx.arc(gx,gy,13+Math.sin(now/220)*3,0,6.29);ctx.stroke();ctx.restore();
+        text("按住卡包 · 横滑撕开",cx,py+ph+52,14,"#8A6414","center",true,SERIF);
+      }else{
+        text(a.progress>0.5?"松手 · 撕开!":"继续滑 →",cx,py+ph+52,14,"#8A6414","center",true,SERIF);
+      }
+    }else if(a.phase==="burst"){
+      drawBurst(now);
     }else{
       const p=Math.min(1,(now-a.flipT)/750),ease=1-Math.pow(1-p,3);
       if(false){ /* 十连同样最高阶中央, 不逐张翻 */
@@ -1785,6 +1870,7 @@ function draw(now){
         text(a.ten?"十连 · 最高阶":"本包最高阶",cx,H*0.128,15,"#7A7260","center",true,SERIF);
         const omen=best.rarity==="UR"?"上 古 神 祇":best.rarity==="SSR"?"神 兽 降 世":best.rarity==="SR"?"珍 兽 现 身":best.rarity+" · "+RAR[best.rarity].label;
         text(omen,cx,H*0.168,bt>=3?32:bt===2?27:23,bc,"center",true,SERIF);
+        if(a.expGain)text("+"+a.expGain+" 经验"+(a.lvAfter>a.lvBefore?" · 升级 Lv."+a.lvAfter+"!":" · Lv."+level()+" 距下一级 "+levelInfo().remain),cx,H*0.198,12.5,"#8A6414","center",true,SERIF);
         /* 最高阶大卡屏幕中央, 入场缩放 */
         const rp=Math.min(1,(now-a.flipT)/REVEAL_MS[best.rarity]),re=1-Math.pow(1-rp,3);
         const bw2=Math.min(W*0.60,270)*(0.82+0.18*re);
@@ -1798,7 +1884,7 @@ function draw(now){
           drawCard(c,ccx,oy,ow,now,true);
           buttons.push({x:ccx-ow/2,y:oy-ow*0.7,w:ow,h:ow*1.4,fn:()=>openStory(c,"tear")});});
         const bw=Math.min(W*0.34,150);
-        btn(cx-bw-8,H-72,bw,54,a.ten?"再来十连":"再撕一包 · 5张",()=>startTear(a.ten,a.packId),"#b7791f");
+        btn(cx-bw-8,H-72,bw,54,a.ten?"再来十连":"再开一包 · 5张",()=>startTear(a.ten,a.packId),"#b7791f");
         btn(cx+8,H-72,bw,54,"回主页",()=>{view="home";tearAnim=null;sfx.click();},"#33415c");
 }else{
         const cur=a.cards[a.idx];
@@ -1872,7 +1958,7 @@ function draw(now){
     if(dexFilter==="★收藏")keys=keys.filter(k=>save.starred[k]);
     else if(dexFilter!=="全部")keys=keys.filter(k=>k.split("|")[1]===dexFilter);
     if(dexColl!=="全部")text(dexColl+"卷 "+memOwn+"/"+mem.length,cx,H*0.222,12,"#7A7260");
-    if(!keys.length)text("这一类还没有，去撕一包吧",cx,H*0.34,15,"#7A7260");
+    if(!keys.length)text("这一类还没有，去开一包吧",cx,H*0.34,15,"#7A7260");
     keys.sort((a,b)=>SPECIES.findIndex(v=>v[0]===a.split("|")[0])-SPECIES.findIndex(v=>v[0]===b.split("|")[0])||RARITIES.findIndex(r=>r.k===b.split("|")[1])-RARITIES.findIndex(r=>r.k===a.split("|")[1])).slice(dexPage*20,dexPage*20+20).forEach((k,i)=>{const[name,rarity]=k.split("|");
       const card=makeCard(save.dex[k],rarity,null,name);
       const col=i%5,row=(i/5)|0,ccx=W*0.19+col*W*0.155,ccy=H*0.292+row*H*0.108;
@@ -1908,7 +1994,7 @@ function draw(now){
       text((save.draws-i)+". "+e.rarity+" "+e.name+(e.isNew?" NEW":"")+" · "+(e.pack==="ten"?"十连":"单抽")+" · "+
         (d.getMonth()+1)+"/"+d.getDate()+" "+String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0"),
         W*0.08,H*0.165+i*H*0.038,14,RAR[e.rarity].dark,"left");});
-    if(!save.log.length)text("还没有抽卡记录，去撕一包吧",cx,H*0.34,15,"#7A7260");
+    if(!save.log.length)text("还没有抽卡记录，去开一包吧",cx,H*0.34,15,"#7A7260");
     {const bw=Math.min(W*0.34,150);
     btn(cx-bw-8,safeB-108,bw,42,"导出存档码",()=>{
       const code="SW1."+btoa(unescape(encodeURIComponent(JSON.stringify(save))));
@@ -1987,13 +2073,17 @@ function draw(now){
     {const o=liveOdds();
     RARITIES.slice().reverse().forEach((r,i)=>{const p=o[RARITIES.indexOf(r)];
       text(r.k+" "+r.label+"　"+(p*100).toFixed(p<0.001?3:2)+"%",cx,H*0.175+i*H*0.052,16,r.color,"center",true);});
-    text("概率随等级提升实时增长（当前 Lv."+level()+"）",cx,H*0.452,13,"#8A6414");}
+    text("概率随等级提升实时增长（当前 Lv."+level()+" · 等级无上限）",cx,H*0.452,13,"#8A6414");}
     text("每包第5张至少 R · 首包保底 SR",cx,H*0.52,13.5,INK,"center",false,SERIF);
     text("60抽必出 SSR / UR",cx,H*0.565,13.5,"#8A6414","center",true,SERIF);
     text("同卡合成升星 · 最高5星",cx,H*0.60,13,"#4A4438","center",false,SERIF);
     text("属性加点: 总点12升R · 30升SR · 60升SSR · 110升UR",cx,H*0.645,13,"#2E6B4F","center",true,SERIF);
     text("评级: 等阶定量级 · 每星全维+9% · 加点定分化, SSS最高",cx,H*0.672,11.5,"#7A7260","center",false,SERIF);
     text("每抽+2点, 重复卡额外转化, 主修分化解锁特性",cx,H*0.695,12,"#4A4438");
+    {const li=levelInfo();
+     text("抽卡经验 N+3 · R+7 · SR+25 · SSR+80 · UR+200",cx,H*0.735,12.5,"#8A6414","center",true,SERIF);
+     text("Lv."+li.lv+"→"+(li.lv+1)+" 需 "+li.need+" 经验 · 已攒 "+li.cur+" · 还差 "+li.remain,cx,H*0.765,12,"#4A4438","center",false,SERIF);
+     text("曲线 60×(2级-1): Lv.50→51 需5940 · Lv.100→101 需11940 · 无上限",cx,H*0.792,11,"#7A7260","center",false,SERIF);}
     drawNav(view);
   }
   stepParticles();
@@ -2002,7 +2092,7 @@ function draw(now){
   /* 成就toast */
   toasts=toasts.filter(t=>t.until>now);
   toasts.slice(0,1).forEach((t,i)=>{
-    const tw=Math.min(W*0.78,330),tx=cx-tw/2,ty=50+i*42;
+    const tw=Math.min(W*0.78,330),tx=cx-tw/2,ty=H-152-i*42; /* toast沉底不压顶栏经验/标题 */
     ctx.fillStyle="rgba(43,33,72,.96)";rr(tx,ty,tw,38,19);ctx.fill();
     ctx.strokeStyle="#ffd76e";ctx.lineWidth=1.5;rr(tx,ty,tw,38,19);ctx.stroke();
     text(t.text,cx,ty+20,13.5,"#F2D98C","center",true);});
@@ -2017,21 +2107,27 @@ cv.addEventListener('pointerdown',e=>{
   holoTrack(e);
   const b=buttons.find(b=>e.clientX>=b.x&&e.clientX<=b.x+b.w&&e.clientY>=b.y&&e.clientY<=b.y+b.h);
   if(b){b.fn();return;}
-  if(view==="tear"&&tearAnim&&tearAnim.phase==="tear"){
-    const{pw,ph,px,py}=packGeom();
-    if(e.clientX>=px-10&&e.clientX<=px+pw+10&&e.clientY>=py-10&&e.clientY<=py+ph*0.45){
-      drag={x0:e.clientX,p0:tearAnim.progress};sfx.pop();}
+  if(view==="tear"&&tearAnim&&tearAnim.phase==="tear"&&!tearAnim.auto){
+    /* 单包: 按住任意处横滑就撕, 跟手走 */
+    tearAnim.spring=false;
+    drag={x0:e.clientX,p0:tearAnim.progress,lx:e.clientX,lt:performance.now(),vel:0};sfx.pop();
   }
 });
 cv.addEventListener('pointermove',e=>{
   holoTrack(e); /* 触摸/指针滑动驱动Holo, 与撕包拖拽并行 */
-  if(!drag||!tearAnim||tearAnim.phase!=="tear")return;
-  const{pw}=packGeom();
-  tearAnim.progress=Math.max(0,Math.min(1,drag.p0+(e.clientX-drag.x0)/(pw*0.85)));
-  if(tearAnim.progress>=1){drag=null;finishTear(performance.now());}
+  if(!drag||!tearAnim||tearAnim.phase!=="tear"||tearAnim.auto)return;
+  const{pw}=packGeom(),now2=performance.now();
+  if(now2>drag.lt)drag.vel=(e.clientX-drag.lx)/(now2-drag.lt);
+  drag.lx=e.clientX;drag.lt=now2;
+  tearAnim.progress=Math.max(0,Math.min(1,drag.p0+Math.abs(e.clientX-drag.x0)/(pw*0.72)));
+  tearFx(tearAnim,now2);
+  if(tearAnim.progress>=1){drag=null;finishTear(now2);}
 });
 addEventListener('pointerup',()=>{
-  if(drag&&tearAnim&&tearAnim.phase==="tear"&&tearAnim.progress>0.55){
-    tearAnim.progress=1;finishTear(performance.now());}
+  if(drag&&tearAnim&&tearAnim.phase==="tear"&&!tearAnim.auto){
+    if(tearAnim.progress>0.5||(tearAnim.progress>0.25&&Math.abs(drag.vel)>0.85)){
+      tearAnim.progress=1;finishTear(performance.now());} /* 过半松手/快速甩动 -> 空中撕开 */
+    else tearAnim.spring=true; /* 没撕够: 封口弹回, 不自动撕 */
+  }
   drag=null;});
 </script></body></html>
