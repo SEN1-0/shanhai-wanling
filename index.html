@@ -2086,7 +2086,7 @@ function drawStory(now){
   const cw=Math.min(W*0.86,344),x=cx-cw/2,cardY=26,cardH=botY-10-cardY;
   const pad=14,iw=cw-pad*2,ix=x+pad;
   const compact=H<650,midH=compact?96:Math.min(146,cardH*0.23),storyH=compact?50:56,fuseH=compact?38:40;
-  const fixed=16+midH+27+storyH+8+fuseH+pad; /* 图下各段实高, 图占满剩余不留死空 */
+  const fixed=31+midH+27+storyH+8+fuseH+pad; /* 身份两行31: 分类行/生态位行分开, 永不左右相撞 */ /* 图下各段实高, 图占满剩余不留死空 */
   let artH=Math.max(88,cardH-fixed-70);
   const s=Math.max(0.82,Math.min(1,(cardH-fixed-artH+220)/300));
   /* 颜色溢出: SR紫/SSR金/UR虹光漫出卡外呼吸, N/R不展示 */
@@ -2119,21 +2119,32 @@ function drawStory(now){
   ctx.restore();
   ctx.fillStyle="rgba(10,14,22,.78)";rr(ix+2,artY+10,86,24,12);ctx.fill();
   text(er+" · "+rarLabel(card),ix+45,artY+22,12.5,rc.color,"center",true);
-  {const sg=sigOf(card);ctx.fillStyle="rgba(10,14,22,.68)";rr(ix+2,artY+38,86,20,10);ctx.fill();
-   ctx.strokeStyle=sg[1];ctx.lineWidth=1;rr(ix+2,artY+38,86,20,10);ctx.stroke();
-   text("✦ "+sg[0],ix+45,artY+48,10.5,sg[1],"center",true,SERIF);}
+  {const sg=sigOf(card);ctx.font="bold 10.5px "+SERIF;
+   const sgw=Math.min(iw*0.62,ctx.measureText("✦ "+sg[0]).width+22);
+   ctx.fillStyle="rgba(10,14,22,.68)";rr(ix+2,artY+38,sgw,20,10);ctx.fill();
+   ctx.strokeStyle=sg[1];ctx.lineWidth=1;rr(ix+2,artY+38,sgw,20,10);ctx.stroke();
+   text("✦ "+sg[0],ix+2+sgw/2,artY+48,10.5,sg[1],"center",true,SERIF);}
   /* 评级大字压图右上: SSS/SS/S 一眼分档(学100抽总分大字) */
   ctx.save();ctx.shadowColor="rgba(0,0,0,.65)";ctx.shadowBlur=8;
   text(gradeOf(card),ix+iw-4,artY+30,tier>=3?34:27,rc.color,"right",true,SERIF);
-  text(dispName(card),ix+2,artY+artDrawH-52,29*s,"#fff","left",true,SERIF);
+  {let nfs=29*s;ctx.font="bold "+nfs+"px "+SERIF;
+   while(nfs>17&&ctx.measureText(dispName(card)).width>iw-104){nfs-=1;ctx.font="bold "+nfs+"px "+SERIF;}
+   text(dispName(card),ix+2,artY+artDrawH-52,nfs,"#fff","left",true,SERIF);}
   text("战力 "+powerOf(card),ix+iw-2,artY+artDrawH-52,17*s,rc.color,"right",true,SERIF);
   ctx.restore();
   starPips(ix+28,artY+artDrawH-24,st,4.4,now,"center");
-  text(st+"星·"+STAR_STAGE[st]+" 同卡×"+cp+(st<5?"/"+STAR_NEED[st+1]+"升"+(st+1)+"星":" 已满星")+(W>350?" · 加点"+growthTotal(card):""),ix+60,artY+artDrawH-24,W>350?11.5:10.5,"#ffd76e","left",true);
+  {const sl=st+"星·"+STAR_STAGE[st]+" 同卡×"+cp+(st<5?"/"+STAR_NEED[st+1]+"升"+(st+1)+"星":" 已满星")+(W>350?" · 加点"+growthTotal(card):"");
+   let sfs=W>350?11.5:10.5;ctx.font="bold "+sfs+"px sans-serif";
+   while(sfs>8.5&&ctx.measureText(sl).width>iw-62){sfs-=0.5;ctx.font="bold "+sfs+"px sans-serif";}
+   text(sl,ix+60,artY+artDrawH-24,sfs,"#ffd76e","left",true);}
   let y=artY+artDrawH+4;
-  text(taxLine(card)+(card.genIdx!==undefined?" · No."+(card.genIdx+1)+"/"+worldArchetypes(card.world||"shanhai").length:""),ix,y+7,11,"#6B6455","left");
-  text(ecoRole(card),ix+iw,y+7,11,"#2E6B4F","right",true);
-  y+=16;
+  /* 身份两行(Yi截图: 分类+No. 与生态位同行相撞): 上行分类独占, 下行生态位左/No.右, 各自量宽缩字 */
+  {let fs=11.5;ctx.font=fs+"px sans-serif";const tl=taxLine(card);
+   while(fs>9&&ctx.measureText(tl).width>iw){fs-=0.5;ctx.font=fs+"px sans-serif";}
+   text(tl,ix,y+7,fs,"#6B6455","left");}
+  text(ecoRole(card),ix,y+22,11,"#2E6B4F","left",true);
+  if(card.genIdx!==undefined)text("No."+(card.genIdx+1)+" / "+worldArchetypes(card.world||"shanhai").length,ix+iw,y+22,10.5,"#9A927E","right");
+  y+=31;
   /* 双栏: 左雷达数字环绕 右档案小行 */
   const colY=y+4,R=Math.max(26,midH/2-34),rcx=ix+iw*0.285,rcy=colY+midH/2;
   const gv=growthOf(card),vals=effStats(card);
@@ -2147,7 +2158,7 @@ function drawStory(now){
   vals.forEach((v,i)=>{const a=-Math.PI/2+i*Math.PI/3;
     text(STAT_LABELS[i]+v,rcx+Math.cos(a)*(R+19),rcy+Math.sin(a)*(R+15),10,gv[i]?"#2E6B4F":"#4A4438","center",!!gv[i]);});
   const ax=ix+iw*0.54,aw=iw*0.46,rowH=midH/5;
-  [[cul[0],"出处"],["象征·"+cul[1],"精神"],[card.age+"/"+card.life+"岁","寿元"],[card.nature,"性格"],[card.duty+"·"+card.region,"生态"]].forEach((c,i)=>{
+  [[cul[0],"出处"],["象征·"+cul[1],"精神"],[card.age+"/"+card.life+"岁","寿元"],[card.nature,"性格"],[(card.duty===card.region?card.duty:card.duty+"·"+card.region),"生态"]].forEach((c,i)=>{
     const gy=colY+i*rowH;
     if(i>0){ctx.strokeStyle="rgba(38,33,61,.10)";ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(ax,gy+1);ctx.lineTo(ax+aw,gy+1);ctx.stroke();}
     text(c[1],ax+2,gy+rowH/2,9.5,"#7A7260","left");
@@ -2162,7 +2173,7 @@ function drawStory(now){
     ctx.fillStyle=chipCols[i%4];rr(chipX,y,tw2,20,10);ctx.fill();
     text(t,chipX+tw2/2,y+10,10.5,"#fff","center",true);chipX+=tw2+6;});
   ctx.font="11px serif";const wish="「"+card.wish+"」";
-  if(chipX+ctx.measureText(wish).width<ix+iw)text(wish,ix+iw,y+10,10.5,"#8A6414","right",false,SERIF);
+  if(card.wish.replace(/[「」]/g,"")!==card.nature&&card.wish.replace(/[「」]/g,"")!==cul[1]&&chipX+ctx.measureText(wish).width<ix+iw)text(wish,ix+iw,y+10,10.5,"#8A6414","right",false,SERIF);
   y+=27;
   /* 典故两行预览, 点开全文浮层 */
   const story=STORY[card.name]||cul[2];
