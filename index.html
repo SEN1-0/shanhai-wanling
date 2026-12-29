@@ -1102,8 +1102,8 @@ function starPips(cx,cy,st,unit,now,align){const gap=unit*2.35,total=gap*4;
     const tw=lit&&st>=4?0.85+0.15*Math.sin(now/340+i*1.9):1;
     const r=unit*(lit?(0.92+st*0.07)*tw:0.72);
     ctx.save();ctx.translate(px,cy);
-    if(lit&&st>=3){ctx.globalAlpha=0.20+st*0.05;ctx.fillStyle="#ffd76e";
-      ctx.beginPath();ctx.arc(0,0,r*2.1,0,6.29);ctx.fill();ctx.globalAlpha=1;}
+    if(lit&&st>=4){ctx.globalAlpha=0.10;ctx.fillStyle="#ffd76e";
+      ctx.beginPath();ctx.arc(0,0,r*1.45,0,6.29);ctx.fill();ctx.globalAlpha=1;}
     ctx.beginPath();
     ctx.moveTo(0,-r);ctx.quadraticCurveTo(r*0.18,-r*0.18,r,0);ctx.quadraticCurveTo(r*0.18,r*0.18,0,r);
     ctx.quadraticCurveTo(-r*0.18,r*0.18,-r,0);ctx.quadraticCurveTo(-r*0.18,-r*0.18,0,-r);ctx.closePath();
@@ -1388,31 +1388,53 @@ function drawGrowth(now){
 }
 function drawStory(now){
   const card=storyCard;if(!card){view="home";return;}
-  const cx=W*0.5,er=effRarity(card),rc=RAR[er],cul=CULTURE[card.name]||["","",""];
-  const cw=Math.min(W*0.84,340),x=cx-cw/2;
-  /* 活卡: 呼吸浮动+稀有光晕+签名粒子漂浮(学100抽卡面活气, 不卡死) */
-  const bob=Math.sin(now/1400)*3, ah=Math.min(cw*0.72,H*0.30), ay=H*0.038+bob;
-  const glow=ctx.createRadialGradient(cx,ay+ah/2,10,cx,ay+ah/2,cw*0.75);
-  glow.addColorStop(0,rc.color+"44");glow.addColorStop(1,"transparent");
-  ctx.fillStyle=glow;ctx.fillRect(cx-cw*0.8,ay-ah*0.4,cw*1.6,ah*1.8);
-  for(let i=0;i<14;i++){const px=x+((i*67)%cw),py=ay+((i*43+now/28)%(ah+30))-15;
-    ctx.globalAlpha=0.25+0.35*Math.abs(Math.sin(now/700+i));ctx.fillStyle=rc.color;
-    ctx.beginPath();ctx.arc(px,py,1.6,0,7);ctx.fill();}
-  ctx.globalAlpha=1;
-  let g=ctx.createLinearGradient(x,ay,x+cw,ay+ah);
-  g.addColorStop(0,rc.color);g.addColorStop(0.5,rc.dark);g.addColorStop(1,rc.color);
-  ctx.fillStyle=g;rr(x-3,ay-3,cw+6,ah+6,19);ctx.fill();
-  drawPixelArt(card,x,ay,cw,ah,now);drawHolo(card,x,ay,cw,ah,now);
-  ctx.fillStyle="rgba(10,14,22,.72)";rr(x+10,ay+10,150,26,13);ctx.fill();
-  text(er+" · "+rc.label+" · 战力"+powerOf(card),x+22,ay+23,13,rc.color,"left",true);
-  let y=ay+ah+30;
-  text(card.name,cx,y,27,"#fff","center",true,SERIF);y+=24;
+  const cx=W*0.5,er=effRarity(card),tier=effTier(card),rc=RAR[er],cul=CULTURE[card.name]||["","",""];
   const st=starOf(card),cp=copiesOf(card);
-  text("★".repeat(st)+"☆".repeat(5-st)+"  "+st+"星·"+STAR_STAGE[st]+" · 同卡×"+cp+(st<5?" / "+STAR_NEED[st+1]+"升"+(st+1)+"星":" 已满星")+" · 加点"+growthTotal(card),cx,y,12,"#ffd76e","center",true);y+=20;
-  text(taxLine(card)+" · 「"+card.title+"」"+card.era+" · "+card.region,cx,y,11.5,"#9fb0c3");y+=16;
-  /* 双栏: 左雷达 右档案(学100抽一屏读完) */
-  const colY=y, R=Math.min(W*0.155,62), rcx=x+cw*0.26, rcy=colY+R+14;
-  const gv=growthOf(card), vals=card.stats.map((v,i)=>v+gv[i]);
+  /* 学100抽卡面(录屏f008/f015/f019): 一张实体卡一屏读完——稀有色卡纸+像素图上1/3+名字/总分+雷达数字环绕+天赋芯片贴底;
+     垃圾卡无特别展示, SR起颜色溢出卡外. 布局铁律: 先预留底部按钮行, 卡内各段按剩余高度分配, 合成钮在典故框下方流内, 永不钳制压字. */
+  const btnH=46,botY=H-btnH-12;
+  const cw=Math.min(W*0.88,356),x=cx-cw/2,cardY=40,cardH=botY-10-cardY;
+  const pad=14,iw=cw-pad*2,ix=x+pad;
+  const compact=H<650,midH=compact?104:Math.min(168,cardH*0.25),storyH=compact?54:62,fuseH=compact?42:46;
+  const fixed=pad+34+20+16+midH+26+storyH+fuseH+pad+8*7; /* 名行+星行+类型+雷达档+天赋+典故+合成+间隙 */
+  let artH=Math.max(88,Math.min(iw*1.02,cardH-fixed));
+  const s=Math.max(0.82,Math.min(1,(cardH-fixed-artH+220)/300));
+  /* 颜色溢出: SR紫/SSR金/UR虹光漫出卡外呼吸, N/R不展示 */
+  if(tier>=2){const pu=0.55+0.25*Math.sin(now/620);
+    const glow=ctx.createRadialGradient(cx,cardY+cardH*0.42,10,cx,cardY+cardH*0.42,cw*0.85);
+    glow.addColorStop(0,rc.color+Math.round(70*pu).toString(16).padStart(2,"0"));glow.addColorStop(1,"transparent");
+    ctx.fillStyle=glow;ctx.fillRect(cx-cw,cardY-30,cw*2,cardH+60);
+    for(let i=0;i<tier*7;i++){const px=x-8+((i*83)%(cw+16)),py=cardY+((i*57+now/24)%cardH);
+      ctx.globalAlpha=0.18+0.4*Math.abs(Math.sin(now/650+i*1.7));ctx.fillStyle=rc.color;
+      ctx.beginPath();ctx.arc(px,py,1.7,0,7);ctx.fill();}
+    ctx.globalAlpha=1;}
+  /* 实体卡纸: 稀有色粗边+深色卡身, 投影落地 */
+  ctx.fillStyle="rgba(0,0,0,.45)";rr(x+3,cardY+6,cw,cardH,20);ctx.fill();
+  let g=ctx.createLinearGradient(x,cardY,x+cw,cardY+cardH);
+  g.addColorStop(0,rc.color);g.addColorStop(0.5,rc.dark);g.addColorStop(1,rc.color);
+  ctx.fillStyle=g;rr(x,cardY,cw,cardH,20);ctx.fill();
+  ctx.fillStyle="#101827";rr(x+4,cardY+4,cw-8,cardH-8,17);ctx.fill();
+  let y=cardY+pad;
+  /* 像素图: 呼吸浮动+holo扫光(好卡才闪) */
+  const bob=tier>=2?Math.sin(now/1400)*2:0;
+  drawPixelArt(card,ix,y+bob,iw,artH,now);
+  if(tier>=1)drawHolo(card,ix,y+bob,iw,artH,now);
+  ctx.strokeStyle=rc.color;ctx.lineWidth=tier>=3?2.5:1.5;rr(ix,y+bob,iw,artH,12);ctx.stroke();
+  ctx.fillStyle="rgba(10,14,22,.78)";rr(ix+8,y+bob+8,86,24,12);ctx.fill();
+  text(er+" · "+rc.label,ix+51,y+bob+20,12.5,rc.color,"center",true);
+  y+=artH+8;
+  /* 名左 总分右(学100抽名字+总分大字) */
+  text(card.name,ix,y+15,26*s,"#fff","left",true,SERIF);
+  text("战力 "+powerOf(card),ix+iw,y+15,17*s,rc.color,"right",true,SERIF);
+  y+=34;
+  starPips(ix+26,y+8,st,4.4,now,"center");
+  text(st+"星·"+STAR_STAGE[st]+" 同卡×"+cp+(st<5?"/"+STAR_NEED[st+1]+"升"+(st+1)+"星":" 已满星")+(W>350?" · 加点"+growthTotal(card):""),ix+58,y+8,W>350?11.5:10.5,"#ffd76e","left",true);
+  y+=20;
+  text(taxLine(card)+" · 「"+card.title+"」"+card.era+" · "+card.region,ix,y+7,11,"#9fb0c3","left");
+  y+=16;
+  /* 双栏: 左雷达数字环绕 右档案小行 */
+  const colY=y+4,R=midH/2-26,rcx=ix+iw*0.27,rcy=colY+midH/2;
+  const gv=growthOf(card),vals=card.stats.map((v,i)=>v+gv[i]);
   for(let ring=1;ring<=3;ring++){ctx.strokeStyle="rgba(255,215,110,"+(0.10+ring*0.05)+")";ctx.beginPath();
     for(let i=0;i<6;i++){const a=-Math.PI/2+i*Math.PI/3,r2=R*ring/3;
       const px=rcx+Math.cos(a)*r2,py=rcy+Math.sin(a)*r2;i?ctx.lineTo(px,py):ctx.moveTo(px,py);}
@@ -1421,40 +1443,54 @@ function drawStory(now){
     const px=rcx+Math.cos(a)*r2,py=rcy+Math.sin(a)*r2;i?ctx.lineTo(px,py):ctx.moveTo(px,py);});
   ctx.closePath();ctx.fillStyle=rc.color+"55";ctx.fill();ctx.strokeStyle=rc.color;ctx.lineWidth=2;ctx.stroke();
   vals.forEach((v,i)=>{const a=-Math.PI/2+i*Math.PI/3;
-    text(STAT_LABELS[i]+v,rcx+Math.cos(a)*(R+20),rcy+Math.sin(a)*(R+15),10.5,gv[i]?"#7ee2a8":"#c9d4e6","center",!!gv[i]);});
-  const ix=x+cw*0.52, iw=cw*0.48;
+    text(STAT_LABELS[i]+v,rcx+Math.cos(a)*(R+21),rcy+Math.sin(a)*(R+16),10.5,gv[i]?"#7ee2a8":"#c9d4e6","center",!!gv[i]);});
+  const ax=ix+iw*0.54,aw=iw*0.46,rowH=midH/5;
   [[cul[0],"出处"],["象征·"+cul[1],"精神"],[card.age+"/"+card.life+"岁","寿元"],[card.nature,"性格"],[card.duty,"职司"]].forEach((c,i)=>{
-    const gy=colY+i*27;
-    ctx.fillStyle="rgba(42,50,66,.55)";rr(ix,gy,iw,23,8);ctx.fill();
-    text(c[1],ix+10,gy+11.5,10,"#8b97a9","left");
-    text(c[0],ix+iw-10,gy+11.5,c[0].length>9?10.5:12,"#e8e2d0","right",true);});
-  y=colY+Math.max(2*R+42,5*27)+8;
-  text("天赋 "+(card.talents.join(" / ")||"尚未觉醒")+"  ·  「"+card.wish+"」",cx,y,11.5,"#ffd76e",undefined,undefined,SERIF);y+=18;
-  /* 典故: 三行预览, 点开全文浮层(不再整页文字墙卡死) */
+    const gy=colY+i*rowH;
+    ctx.fillStyle="rgba(42,50,66,.55)";rr(ax,gy+2,aw,rowH-5,8);ctx.fill();
+    text(c[1],ax+8,gy+rowH/2,9.5,"#8b97a9","left");
+    let fs=12;ctx.font="bold "+fs+"px sans-serif";
+    while(fs>9&&ctx.measureText(c[0]).width>aw-42){fs-=0.5;ctx.font="bold "+fs+"px sans-serif";}
+    text(c[0],ax+aw-8,gy+rowH/2,fs,"#e8e2d0","right",true);});
+  y=colY+midH+4;
+  /* 天赋彩色芯片(学100抽天赋小芯片贴底)+心愿 */
+  let chipX=ix;const chipCols=["#2e7d5b","#7b3fd4","#b7791f","#1d5fa8"];
+  (card.talents.length?card.talents:["尚未觉醒"]).slice(0,3).forEach((t,i)=>{
+    ctx.font="bold 11px sans-serif";const tw2=ctx.measureText(t).width+20;
+    ctx.fillStyle=chipCols[i%4];rr(chipX,y,tw2,22,11);ctx.fill();
+    text(t,chipX+tw2/2,y+11,11,"#fff","center",true);chipX+=tw2+7;});
+  ctx.font="11px serif";const wish="「"+card.wish+"」";
+  if(chipX+ctx.measureText(wish).width<ix+iw)text(wish,ix+iw,y+11,11,"rgba(255,215,110,.85)","right",false,SERIF);
+  y+=30;
+  /* 典故两行预览, 点开全文浮层 */
   const story=STORY[card.name]||cul[2];
-  ctx.fillStyle="rgba(255,215,110,.07)";rr(x,y,cw,64,12);ctx.fill();
-  ctx.strokeStyle="rgba(255,215,110,.35)";rr(x,y,cw,64,12);ctx.stroke();
-  wrapText(story.slice(0,72)+"…",x+14,y+16,cw-28,13,"#e8e2d0",19,"left");
-  text("点开读典故全文 ›",cx,y+52,11,"#ffd76e","center",true);
-  buttons.push({x,y,w:cw,h:64,fn:()=>{storyExpand=true;sfx.pop();}});
-  y+=76;
-  const by=Math.min(y,H-58);
-  if(canFuse(card))btn(cx-100,by-46,200,38,"合成升"+(st+1)+"星·"+STAR_STAGE[st+1],
-    ()=>{if(fuseCard(card))burst(cx,H*0.3,"#ffd76e",50,4);},"#b7791f");
-  const bw3=Math.min(W*0.27,112);
-  btn(cx-bw3*1.5-8,by,bw3,44,"属性加点",()=>{growthCard=card;view="growth";sfx.click();},"#1f6f4a");
-  btn(cx-bw3/2,by,bw3,44,"分享图",()=>openShare(card),"#7b3fd4");
-  btn(cx+bw3/2+8,by,bw3,44,"返回",()=>{view=storyReturn;sfx.click();},"#33415c");
+  ctx.fillStyle="rgba(255,215,110,.07)";rr(ix,y,iw,storyH,12);ctx.fill();
+  ctx.strokeStyle="rgba(255,215,110,.35)";ctx.lineWidth=1;rr(ix,y,iw,storyH,12);ctx.stroke();
+  wrapText(story.slice(0,Math.floor((iw-24)/12.5)*2-4)+"…",ix+12,y+15,iw-24,12.5,"#e8e2d0",18,"left");
+  text("典故全文 ›",ix+iw-12,y+storyH-9,11,"#ffd76e","right",true);
+  buttons.push({x:ix,y,w:iw,h:storyH,fn:()=>{storyExpand=true;sfx.pop();}});
+  y+=storyH+8;
+  /* 合成钮: 流内典故框下方, 可合成金钮/不可合成进度条, 位置恒定不压字 */
+  if(canFuse(card))btn(ix,y,iw,fuseH,"合成升"+(st+1)+"星 · "+STAR_STAGE[st+1],
+    ()=>{if(fuseCard(card))burst(cx,cardY+artH*0.6,"#ffd76e",60,4.2);},"#b7791f");
+  else{ctx.fillStyle="rgba(255,255,255,.08)";rr(ix,y,iw,fuseH,12);ctx.fill();
+    if(st<5){ctx.fillStyle="rgba(255,215,110,.35)";rr(ix,y,iw*Math.min(1,cp/STAR_NEED[st+1]),fuseH,12);ctx.fill();}
+    text(st<5?("同卡 "+cp+" / "+STAR_NEED[st+1]+" · 集齐合成升"+(st+1)+"星"):"已满星 · 神话体",cx,y+fuseH/2,13,"#c9d4e6","center",true,SERIF);}
+  /* 底部三钮: 卡外预留行 */
+  const bw3=(cw-16)/3;
+  btn(x,botY,bw3,btnH,"属性加点",()=>{growthCard=card;view="growth";sfx.click();},"#1f6f4a");
+  btn(x+bw3+8,botY,bw3,btnH,"分享图",()=>openShare(card),"#7b3fd4");
+  btn(x+(bw3+8)*2,botY,bw3,btnH,"返回",()=>{view=storyReturn;sfx.click();},"#33415c");
   if(storyExpand){
-    ctx.fillStyle="rgba(5,8,14,.88)";ctx.fillRect(0,0,W,H);
-    const pw=cw,px=cx-pw/2,py=H*0.16;
-    ctx.fillStyle="#141d2c";rr(px,py,pw,H*0.62,18);ctx.fill();
-    ctx.strokeStyle=rc.color;ctx.lineWidth=1.5;rr(px,py,pw,H*0.62,18);ctx.stroke();
-    text(card.name+" · 典故",cx,py+34,20,"#ffd76e","center",true,SERIF);
-    text(cul[0]+" · 象征"+cul[1],cx,py+60,12,"#9fb0c3");
-    wrapText(story,px+22,py+92,pw-44,15,"#e8e2d0",25,"left");
-    text("典故为通俗演绎 · 出自中华典籍",cx,py+H*0.62-52,10.5,"#7d8aa0");
-    btn(cx-70,py+H*0.62-42,140,36,"合上",()=>{storyExpand=false;sfx.click();},"#33415c");
+    ctx.fillStyle="rgba(5,8,14,.9)";ctx.fillRect(0,0,W,H);
+    const pw=cw,px=x,lines=Math.ceil(story.length/Math.max(10,Math.floor((pw-44)/15))),ph=Math.min(H*0.8,120+lines*25+76),py=(H-ph)/2;
+    ctx.fillStyle="#141d2c";rr(px,py,pw,ph,18);ctx.fill();
+    ctx.strokeStyle=rc.color;ctx.lineWidth=1.5;rr(px,py,pw,ph,18);ctx.stroke();
+    text(card.name+" · 典故",cx,py+36,20,"#ffd76e","center",true,SERIF);
+    text(cul[0]+" · 象征"+cul[1],cx,py+62,12,"#9fb0c3");
+    wrapText(story,px+22,py+96,pw-44,15,"#e8e2d0",25,"left");
+    text("典故为通俗演绎 · 出自中华典籍",cx,py+ph-54,10.5,"#7d8aa0");
+    btn(cx-70,py+ph-44,140,36,"合上",()=>{storyExpand=false;sfx.click();},"#33415c");
   }
 }
 /* ---------- 主绘制 ---------- */
