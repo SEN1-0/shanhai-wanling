@@ -1284,9 +1284,9 @@ function finishTear(now){
   const n=a.ten?10:5; /* v1.1 一包5张, 十连=两包; 每包第5张为稀有位至少R */
   if(a.ten)save.tenCount++;
   a.cards=Array.from({length:n},(_,i)=>drawOne(a.packId,i%5===4));
-  persist();a.idx=0;a.flipped=false;a.summary=false;
+  persist();a.idx=0;a.flipped=true;a.summary=true; /* 撕完最高阶直接中央呈现, 不再逐张翻 */
   if(a.ten){tenResults=a.cards;tenFlip=a.cards.map(()=>0);}
-  a.card=a.cards[0];current=a.card;
+  a.best=a.cards.reduce((m,c)=>tierOf(c)>tierOf(m)?c:m,a.cards[0]);a.card=a.best;current=a.best;
   const best=a.cards.reduce((m,c)=>RARITIES.findIndex(r=>r.k===c.rarity)>RARITIES.findIndex(r=>r.k===m.rarity)?c:m,a.cards[0]);
   flashColor=RAR[best.rarity].color;
   flash=[0,0.12,0.5,0.9,1][tierOf(best)];
@@ -1480,7 +1480,7 @@ function draw(now){
       btn(cx-75,safeB-52,150,48,"直接撕开",()=>{a.progress=1;finishTear(now);},"#b7791f");
     }else{
       const p=Math.min(1,(now-a.flipT)/750),ease=1-Math.pow(1-p,3);
-      if(a.ten){
+      if(false){ /* 十连同样最高阶中央, 不逐张翻 */
         text("十连结果",cx,H*0.065,26,"#ffd76e","center",true);
         text("点卡翻开 · 再点看典故 · 已翻 "+tenFlip.filter(v=>v>0).length+"/10",cx,H*0.105,13.5,"#9fb0c3");
         {const best=a.cards.reduce((m,c)=>RARITIES.findIndex(r=>r.k===c.rarity)>RARITIES.findIndex(r=>r.k===m.rarity)?c:m,a.cards[0]);
@@ -1505,20 +1505,36 @@ function draw(now){
             acc+=tierOf(a.cards[i])<=1?70:300;return t0;});sfx.flip();},"#b7791f");
         btn(cx+8,safeB-54,bw,50,"回主页",()=>{view="home";tearAnim=null;sfx.click();},"#33415c");
       }else if(a.summary){
-        text("本包五张",cx,H*0.075,26,"#ffd76e","center",true,SERIF);
-        const best=a.cards.reduce((m,c)=>RARITIES.findIndex(r=>r.k===c.rarity)>RARITIES.findIndex(r=>r.k===m.rarity)?c:m,a.cards[0]);
-        text(best.rarity+" · "+best.name,cx,H*0.115,13,RAR[best.rarity].color,"center",true,SERIF);
-        a.cards.forEach((c,i)=>{const ccx=W*0.196+i*W*0.152,ccy=H*0.255,cw=W*0.145;
-          if(c===best){ctx.strokeStyle=RAR[c.rarity].color;ctx.lineWidth=2.5;rr(ccx-cw/2-4,ccy-cw*0.7-4,cw+8,cw*1.4+8,12);ctx.stroke();}
-          drawCard(c,ccx,ccy,cw,now,true);
-          buttons.push({x:ccx-cw/2,y:ccy-cw*0.7,w:cw,h:cw*1.4,fn:()=>openStory(c,"tear")});});
-        drawCard(best,cx,H*0.545,Math.min(W*0.42,172,H*0.24),now,false);
+        const best=a.best||a.cards.reduce((m,c)=>tierOf(c)>tierOf(m)?c:m,a.cards[0]);
+        const bc=RAR[best.rarity].color,bt=tierOf(best);
+        /* 等阶颜色全屏氛围: 垃圾卡淡, 好卡颜色溢出 */
+        ctx.save();const rg=ctx.createRadialGradient(cx,H*0.42,10,cx,H*0.42,W*0.75);
+        rg.addColorStop(0,bc);rg.addColorStop(1,"rgba(0,0,0,0)");
+        ctx.globalAlpha=[0.06,0.14,0.30,0.42,0.52][bt]*(0.85+0.25*Math.sin(now/260));
+        ctx.fillStyle=rg;ctx.fillRect(0,0,W,H);ctx.restore();
+        if(bt>=2){ctx.save();ctx.globalAlpha=0.35+0.2*Math.sin(now/300);
+          const lg=ctx.createLinearGradient(cx,0,cx,H*0.75);lg.addColorStop(0,bc);lg.addColorStop(1,"rgba(0,0,0,0)");
+          ctx.fillStyle=lg;ctx.beginPath();ctx.moveTo(cx-24,0);ctx.lineTo(cx+24,0);
+          ctx.lineTo(cx+W*0.32,H*0.75);ctx.lineTo(cx-W*0.32,H*0.75);ctx.closePath();ctx.fill();ctx.restore();}
+        text(a.ten?"十连 · 最高阶":"本包最高阶",cx,H*0.062,15,"#9fb0c3","center",true,SERIF);
+        const omen=best.rarity==="UR"?"上 古 神 祇":best.rarity==="SSR"?"神 兽 降 世":best.rarity==="SR"?"珍 兽 现 身":best.rarity+" · "+RAR[best.rarity].label;
+        text(omen,cx,H*0.105,bt>=3?32:bt===2?27:23,bc,"center",true,SERIF);
+        /* 最高阶大卡屏幕中央, 入场缩放 */
+        const rp=Math.min(1,(now-a.flipT)/REVEAL_MS[best.rarity]),re=1-Math.pow(1-rp,3);
+        const bw2=Math.min(W*0.60,270)*(0.82+0.18*re);
+        drawCard(best,cx,H*0.405,bw2,now,false);
         if(storyRect&&storyRect.card===best)buttons.push({...storyRect,fn:()=>openStory(best,"tear")});
+        buttons.push({x:cx-bw2/2,y:H*0.405-bw2*0.7,w:bw2,h:bw2*1.4,fn:()=>openStory(best,"tear")});
+        /* 其余卡小排下方, 点看典故, 不用翻 */
+        const others=a.cards.filter(c=>c!==best);
+        const ow=Math.min(54,(W-28)/Math.max(1,others.length)-8),oy=H*0.70;
+        others.forEach((c,i)=>{const ccx=cx+(i-(others.length-1)/2)*(ow+10);
+          drawCard(c,ccx,oy,ow,now,true);
+          buttons.push({x:ccx-ow/2,y:oy-ow*0.7,w:ow,h:ow*1.4,fn:()=>openStory(c,"tear")});});
         const bw=Math.min(W*0.34,150);
-        btn(cx-bw-8,safeB-54,bw,50,"再撕一包 · 5张",()=>startTear(false,a.packId),"#b7791f");
+        btn(cx-bw-8,safeB-54,bw,50,a.ten?"再来十连":"再撕一包 · 5张",()=>startTear(a.ten,a.packId),"#b7791f");
         btn(cx+8,safeB-54,bw,50,"回主页",()=>{view="home";tearAnim=null;sfx.click();},"#33415c");
-
-      }else{
+}else{
         const cur=a.cards[a.idx];
         text("第 "+(a.idx+1)+" / 5 张"+(a.idx===4?" · 稀有位":""),cx,H*0.065,22,"#ffd76e","center",true,SERIF);
         a.cards.forEach((c,i)=>{const dx=cx+(i-2)*26,dy=H*0.105;
