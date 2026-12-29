@@ -2361,7 +2361,7 @@ function draw(now){
     const rows=Math.max(1,Math.floor((safeB-58-gridTop)/rowH)),perPage=rows*4;
     const pages=Math.max(1,Math.ceil(people.length/perPage));if(dexPage>=pages)dexPage=pages-1;
     if(!people.length)text("这一类还没有，去开一包吧",cx,gridTop+70,15,"#7A7260","center",false,SERIF);
-    people.sort((a,b)=>((b.ident?b.ident.idx:0)-(a.ident?a.ident.idx:0))||a.id.localeCompare(b.id))
+    people.sort((a,b)=>(((a.ident?a.ident.idx:0)*7919)%10007)-(((b.ident?b.ident.idx:0)*7919)%10007))
       .slice(dexPage*perPage,dexPage*perPage+perPage).forEach((p,i)=>{
       const card=makeCard(p.seed,p.rarity,null,p.name);if(p.ident)attachGen(card,p.ident);
       const col=i%4,row=(i/4)|0,ccx=fx0+cardW/2+col*(cardW+10),ccy=gridTop+cardH/2+row*rowH;
