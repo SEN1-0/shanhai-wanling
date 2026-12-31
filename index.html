@@ -1900,11 +1900,12 @@ function drawPackFace(px,py,pw,ph,packId,now,mini){
     ctx.fillStyle="#FFFFFF";rr(px+pw-52,py+sealH+12,40,24,7);ctx.fill();
     text((isBasicPack(packId)?"1张":"3张"),px+pw-32,py+sealH+25,14,INK,"center",true);
     /* 稀有芯片行: 按包宽等比缩放, 小包(320宽 pw~115)整行收进包内, UR不被右边缘裁切 */
-    const chips=["N","R","SR","SSR","UR"],baseW=[20,20,30,34,30],gap=4;
-    const totalW=baseW.reduce((a,b)=>a+b,0)+gap*4,scale=Math.min(1,(pw-14)/totalW);
-    let chx=px+(pw-totalW*scale)/2;chips.forEach((c,i)=>{const cw2=baseW[i]*scale,chh=17*Math.min(1,scale+0.15);
-      ctx.fillStyle=rarPaint(c,chx,py+ph*0.845,cw2,chh,now);rr(chx,py+ph*0.845,cw2,chh,5);ctx.fill();
-      text(c,chx+cw2/2,py+ph*0.845+chh/2+0.5,Math.max(8,10.5*scale),"#fff","center",true);chx+=cw2+gap*scale;});
+    const chips=["N","R","SR","SSR","UR"],gap=3,pad=10,rowW=pw-pad*2,cw2=(rowW-gap*4)/5,chh=18,chy=py+ph*0.845;
+    ctx.fillStyle="rgba(10,7,26,.55)";rr(px+pad-4,chy-3,rowW+8,chh+6,9);ctx.fill();
+    chips.forEach((c,i)=>{const chx=px+pad+i*(cw2+gap);
+      ctx.fillStyle=rarPaint(c,chx,chy,cw2,chh,now);rr(chx,chy,cw2,chh,6);ctx.fill();
+      ctx.strokeStyle="rgba(255,255,255,.35)";ctx.lineWidth=0.8;rr(chx,chy,cw2,chh,6);ctx.stroke();
+      text(c,chx+cw2/2,chy+chh/2+0.5,c.length>2?9.5:11,"#fff","center",true);});
   }
   /* 光泽扫过 */
   const sx=px+((now/6)%(pw*2.6))-pw*0.8;
@@ -1944,6 +1945,16 @@ function drawPack(now,tearP,packId){
     ctx.save();const lg=ctx.createLinearGradient(px,ty,tx,ty);
     lg.addColorStop(0,"rgba(242,217,140,0)");lg.addColorStop(1,"rgba(242,217,140,"+(0.35+0.5*tearP)+")");
     ctx.fillStyle=lg;ctx.fillRect(px,ty-3,tx-px,7);ctx.restore();
+    /* 卡背从撕口探头升起, 撕得越开升得越高(学100抽开包预告) */
+    if(tearP>0.35){const peek=(tearP-0.35)/0.65,cw3=pw*0.52,ch3=cw3*1.4;
+      ctx.save();ctx.beginPath();ctx.rect(px,py-70,pw,ty-py+72);ctx.clip();
+      ctx.translate(cx,ty+ch3*0.32-peek*ch3*0.42);ctx.rotate(Math.sin(now/300)*0.03);
+      ctx.translate(-cx,-(ty+ch3*0.32-peek*ch3*0.42));
+      drawCardBack(cx,ty+ch3*0.32-peek*ch3*0.42,cw3,now);ctx.restore();}
+    /* 光漏竖辉: 撕口向外溢光 */
+    ctx.save();const vg=ctx.createLinearGradient(0,ty-46,0,ty+30);
+    vg.addColorStop(0,"rgba(255,243,196,0)");vg.addColorStop(0.75,"rgba(255,243,196,"+(0.28*tearP)+")");vg.addColorStop(1,"rgba(255,243,196,0)");
+    ctx.fillStyle=vg;ctx.fillRect(px,ty-46,Math.max(0,tx-px),76);ctx.restore();
     /* 已撕开的锯齿纸边 */
     ctx.fillStyle=PAPER;ctx.beginPath();ctx.moveTo(px,ty);
     for(let i=0;i<=24;i++){const fx=px+(tx-px)*i/24;ctx.lineTo(fx,ty+Math.sin(i*2.7)*3.5+((i%2)?3:-1));}
@@ -1954,7 +1965,7 @@ function drawPack(now,tearP,packId){
     /* 卷起的封口条跟手翻卷 */
     ctx.save();ctx.translate(tx,ty);ctx.rotate(-0.25-tearP*1.05);
     const fg=ctx.createLinearGradient(0,-ph*0.10,0,0);
-    fg.addColorStop(0,"#4A3B8F");fg.addColorStop(1,"#2B2148");ctx.fillStyle=fg;
+    fg.addColorStop(0,"#E8E4F5");fg.addColorStop(0.45,"#9A92C4");fg.addColorStop(1,"#4A3B8F");ctx.fillStyle=fg;
     rr(-pw*0.20,-ph*0.10,pw*0.21,ph*0.10,7);ctx.fill();
     ctx.strokeStyle="rgba(242,217,140,.75)";ctx.lineWidth=1;rr(-pw*0.20,-ph*0.10,pw*0.21,ph*0.10,7);ctx.stroke();
     ctx.restore();
@@ -2011,7 +2022,7 @@ function enterReveal(now){ /* 空中爆开结束 -> 最高阶中央呈现 */
   if(navigator.vibrate&&(best.rarity==="SSR"||best.rarity==="UR"))navigator.vibrate([60,40,90]);
 }
 function drawBurst(now){ /* 统一空中撕开: 封口条飞天旋走, 包身坠落淡出, 卡背扇形冲天, 等阶光柱 */
-  const a=tearAnim,p=Math.min(1,(now-a.burstT0)/680),e=1-Math.pow(1-p,2);
+  const a=tearAnim,p=Math.min(1,(now-a.burstT0)/820),e=1-Math.pow(1-p,2);
   const{pw,ph,px,py}=packGeom(),cx=W*0.5,bc=RAR[a.best.rarity].color,bt=tierOf(a.best);
   ctx.save();const rg=ctx.createRadialGradient(cx,py+ph*0.3,10,cx,py+ph*0.3,W*0.7);
   rg.addColorStop(0,bt===4?"#e879f9":rarStops(a.best.rarity)[1]);rg.addColorStop(1,"rgba(0,0,0,0)");
@@ -2021,6 +2032,9 @@ function drawBurst(now){ /* 统一空中撕开: 封口条飞天旋走, 包身坠
     const lg=ctx.createLinearGradient(cx,0,cx,H*0.8);lg.addColorStop(0,bt===4?"#e879f9":rarStops(a.best.rarity)[1]);lg.addColorStop(1,"rgba(0,0,0,0)");
     ctx.fillStyle=lg;ctx.beginPath();ctx.moveTo(cx-18,0);ctx.lineTo(cx+18,0);
     ctx.lineTo(cx+W*0.30,H*0.8);ctx.lineTo(cx-W*0.30,H*0.8);ctx.closePath();ctx.fill();ctx.restore();}
+  /* 爆开冲击环 */
+  ctx.save();ctx.globalAlpha=(1-p)*0.55;ctx.strokeStyle=bt===4?"#e879f9":rarStops(a.best.rarity)[1];ctx.lineWidth=3*(1-p)+0.6;
+  ctx.beginPath();ctx.ellipse(cx,py+ph*0.3,20+e*W*0.46,(20+e*W*0.46)*0.62,0,0,6.29);ctx.stroke();ctx.restore();
   /* 卡背冲天扇开 */
   const n=(a.cards||[]).length||1;
   for(let i=0;i<n;i++){const t=(i-(n-1)/2)/Math.max(1,n-1);
@@ -2032,8 +2046,8 @@ function drawBurst(now){ /* 统一空中撕开: 封口条飞天旋走, 包身坠
   drawPackFace(px,py+ph*0.115,pw,ph*0.885,a.packId,now,false);ctx.restore();
   /* 封口条飞天 */
   ctx.save();ctx.globalAlpha=1-p;ctx.translate(cx+e*70,py+ph*0.06-e*190);ctx.rotate(-e*1.15);
-  ctx.fillStyle="#2B2148";rr(-pw/2,-ph*0.055,pw,ph*0.11,8);ctx.fill();
-  ctx.strokeStyle="rgba(242,217,140,.8)";ctx.lineWidth=1.2;rr(-pw/2,-ph*0.055,pw,ph*0.11,8);ctx.stroke();ctx.restore();
+  const sg2=ctx.createLinearGradient(0,-ph*0.035,0,ph*0.035);sg2.addColorStop(0,"#E8E4F5");sg2.addColorStop(0.5,"#8B84B8");sg2.addColorStop(1,"#2B2148");ctx.fillStyle=sg2;rr(-pw/2,-ph*0.035,pw,ph*0.07,6);ctx.fill();
+  ctx.strokeStyle="rgba(242,217,140,.8)";ctx.lineWidth=1.2;rr(-pw/2,-ph*0.035,pw,ph*0.07,6);ctx.stroke();ctx.restore();
   if(p>=1)enterReveal(now);
 }
 /* ---------- v0.5 分享卡导出图: 离屏2x渲染PNG, 含典故/编号, Holo角度烘焙 ---------- */
